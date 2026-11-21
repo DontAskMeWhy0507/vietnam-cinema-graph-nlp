@@ -1,0 +1,277 @@
+{
+  "entity_resolution": {
+    "resolved_node_count": 2880,
+    "merged_duplicates_count": 55,
+    "filtered_noise_nodes_count": 1,
+    "merge_examples": [
+      [
+        "Lê Phương",
+        "Lê Phương (diễn viên)"
+      ],
+      [
+        "Midu (ca sĩ)",
+        "Midu"
+      ],
+      [
+        "Phương Thanh (diễn viên)",
+        "Phương Thanh"
+      ],
+      [
+        "Thanh Bình",
+        "Thanh Bình (diễn viên)"
+      ],
+      [
+        "Lê Vân",
+        "Lê Vân (nghệ sĩ)"
+      ],
+      [
+        "Kim Xuân (diễn viên)",
+        "Kim Xuân"
+      ],
+      [
+        "Kim Xuân (nghệ sĩ cải lương)",
+        "Kim Xuân"
+      ],
+      [
+        "Ngọc Lan (diễn viên, sinh 1942)",
+        "Ngọc Lan (diễn viên sinh 1942)"
+      ]
+    ],
+    "noise_examples": [
+      "Nhân vật trong Tiếu ngạo giang hồ#Lâm Bình Chi"
+    ]
+  },
+  "ner_metrics": {
+    "total_samples": 14001,
+    "train_samples": 11023,
+    "test_samples": 2978,
+    "split_strategy": "GroupShuffleSplit (80% Train / 20% Test by Wikipedia article)",
+    "model_architecture": "DictVectorizer + LogisticRegression(class_weight='balanced')",
+    "accuracy": 0.9748,
+    "macro_precision": 0.9714,
+    "macro_recall": 0.9693,
+    "macro_f1": 0.9703,
+    "entity_only_macro_f1": 0.9673,
+    "weighted_precision": 0.9748,
+    "weighted_recall": 0.9748,
+    "weighted_f1": 0.9748,
+    "per_class": {
+      "Artwork": {
+        "precision": 0.9732,
+        "recall": 0.9604,
+        "f1": 0.9667,
+        "support": 454
+      },
+      "AwardEvent": {
+        "precision": 0.9912,
+        "recall": 1.0,
+        "f1": 0.9956,
+        "support": 113
+      },
+      "O": {
+        "precision": 0.9795,
+        "recall": 0.9851,
+        "f1": 0.9823,
+        "support": 1211
+      },
+      "Organization": {
+        "precision": 0.94,
+        "recall": 0.9276,
+        "f1": 0.9338,
+        "support": 152
+      },
+      "Person": {
+        "precision": 0.9733,
+        "recall": 0.9733,
+        "f1": 0.9733,
+        "support": 1048
+      }
+    }
+  },
+  "emergent_from_news": {
+    "candidates_total": 91,
+    "accepted_new_nodes": 24,
+    "sample_new_nodes": [
+      {
+        "id": "giải_phi_thiên_và_kim",
+        "name": "Giải Phi Thiên và Kim",
+        "label": "AwardEvent",
+        "roles": "",
+        "type": "AwardEvent",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9998
+      },
+      {
+        "id": "hồng_hoa",
+        "name": "Hồng Hoa",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9642
+      },
+      {
+        "id": "denis_villeneuve",
+        "name": "Denis Villeneuve",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9927
+      },
+      {
+        "id": "kawaii_tuấn_anh",
+        "name": "Kawaii Tuấn Anh",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9981
+      },
+      {
+        "id": "gene_hackman",
+        "name": "Gene Hackman",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.978
+      },
+      {
+        "id": "hoàng_công_cường",
+        "name": "Hoàng Công Cường",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9987
+      },
+      {
+        "id": "trương_gia_huy",
+        "name": "Trương Gia Huy",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9952
+      },
+      {
+        "id": "anh_quân",
+        "name": "Anh Quân",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9728
+      },
+      {
+        "id": "nguyễn_hưng_phúc",
+        "name": "Nguyễn Hưng Phúc",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9978
+      },
+      {
+        "id": "ji_chang_wook",
+        "name": "Ji Chang Wook",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9821
+      },
+      {
+        "id": "nga_na_nhiên",
+        "name": "Nga Na Nhiên",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9826
+      },
+      {
+        "id": "ngô_nhĩ_thiện",
+        "name": "Ngô Nhĩ Thiện",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.999
+      },
+      {
+        "id": "huỳnh_phương",
+        "name": "Huỳnh Phương",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9932
+      },
+      {
+        "id": "lý_an",
+        "name": "Lý An",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9964
+      },
+      {
+        "id": "joo_ji_hoon",
+        "name": "Joo Ji Hoon",
+        "label": "Person",
+        "roles": "Nghệ sĩ (báo chí 2026)",
+        "type": "",
+        "year": "",
+        "in_degree": 0,
+        "out_degree": 0,
+        "source_origin": "news_ner_emergent",
+        "confidence": 0.9951
+      }
+    ]
+  }
+}

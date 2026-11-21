@@ -1,0 +1,187 @@
+{
+  "ner_metrics": {
+    "total_samples": 14001,
+    "train_samples": 11023,
+    "test_samples": 2978,
+    "split_strategy": "GroupShuffleSplit (80% Train / 20% Test by Wikipedia article)",
+    "model_architecture": "DictVectorizer + LogisticRegression(class_weight='balanced')",
+    "accuracy": 0.9748,
+    "macro_precision": 0.9714,
+    "macro_recall": 0.9693,
+    "macro_f1": 0.9703,
+    "entity_only_macro_f1": 0.9673,
+    "weighted_precision": 0.9748,
+    "weighted_recall": 0.9748,
+    "weighted_f1": 0.9748,
+    "per_class": {
+      "Artwork": {
+        "precision": 0.9732,
+        "recall": 0.9604,
+        "f1": 0.9667,
+        "support": 454
+      },
+      "AwardEvent": {
+        "precision": 0.9912,
+        "recall": 1.0,
+        "f1": 0.9956,
+        "support": 113
+      },
+      "O": {
+        "precision": 0.9795,
+        "recall": 0.9851,
+        "f1": 0.9823,
+        "support": 1211
+      },
+      "Organization": {
+        "precision": 0.94,
+        "recall": 0.9276,
+        "f1": 0.9338,
+        "support": 152
+      },
+      "Person": {
+        "precision": 0.9733,
+        "recall": 0.9733,
+        "f1": 0.9733,
+        "support": 1048
+      }
+    }
+  },
+  "re_metrics": {
+    "total_samples": 2526,
+    "train_samples": 2020,
+    "test_samples": 506,
+    "split_strategy": "StratifiedShuffleSplit (80% Train / 20% Test)",
+    "model_architecture": "FeatureUnion(Tfidf(1,2) on Masked Entity Context + PairType/Cue DictVectorizer) + LogisticRegression",
+    "accuracy": 0.9605,
+    "macro_precision": 0.9616,
+    "macro_recall": 0.9246,
+    "macro_f1": 0.9329,
+    "relation_only_macro_f1": 0.9376,
+    "weighted_precision": 0.9637,
+    "weighted_recall": 0.9605,
+    "weighted_f1": 0.959,
+    "per_class": {
+      "ACTED_IN": {
+        "precision": 0.962,
+        "recall": 1.0,
+        "f1": 0.9806,
+        "support": 76
+      },
+      "AFFILIATED_WITH": {
+        "precision": 0.9259,
+        "recall": 1.0,
+        "f1": 0.9615,
+        "support": 25
+      },
+      "AWARDED_AT": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 64
+      },
+      "CO_STARRED": {
+        "precision": 0.9787,
+        "recall": 0.9583,
+        "f1": 0.9684,
+        "support": 48
+      },
+      "DIRECTED": {
+        "precision": 0.9796,
+        "recall": 1.0,
+        "f1": 0.9897,
+        "support": 48
+      },
+      "DIRECTED_ACTOR": {
+        "precision": 0.9714,
+        "recall": 0.9855,
+        "f1": 0.9784,
+        "support": 69
+      },
+      "MARRIED_TO": {
+        "precision": 0.9412,
+        "recall": 1.0,
+        "f1": 0.9697,
+        "support": 48
+      },
+      "MENTORED": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6667,
+        "support": 4
+      },
+      "NO_RELATION": {
+        "precision": 1.0,
+        "recall": 0.8026,
+        "f1": 0.8905,
+        "support": 76
+      },
+      "PRODUCED_BY": {
+        "precision": 0.8571,
+        "recall": 1.0,
+        "f1": 0.9231,
+        "support": 48
+      }
+    }
+  },
+  "before_midterm": {
+    "total_nodes": 2928,
+    "total_edges": 21383,
+    "relation_types": 10,
+    "node_labels": 3
+  },
+  "entity_resolution": {
+    "merged_duplicate_persons": 55,
+    "filtered_noise_nodes": 1,
+    "dedup_or_dropped_edges": 170,
+    "retained_clean_midterm_edges": 21213
+  },
+  "after_enrichment": {
+    "full_kg_nodes": 3091,
+    "full_kg_edges": 24193,
+    "entity_graph_nodes": 2904,
+    "entity_graph_edges": 23374,
+    "node_label_counts": {
+      "Person": 1866,
+      "Artwork": 913,
+      "Organization": 116,
+      "AwardEvent": 9,
+      "NewsArticle": 180,
+      "Topic": 7
+    },
+    "relation_type_counts": {
+      "ACTED_IN": 4701,
+      "DIRECTED": 711,
+      "PRODUCED": 136,
+      "PRODUCED_BY": 345,
+      "MARRIED_TO": 218,
+      "AFFILIATED_WITH": 73,
+      "DIRECTED_ACTOR": 2224,
+      "CO_STARRED": 12844,
+      "FOUNDED": 16,
+      "MENTORED": 16,
+      "AWARDED_AT": 670,
+      "HAS_TOPIC": 289,
+      "MENTIONED_IN": 530,
+      "CO_MENTIONED_NEWS": 1420
+    },
+    "num_node_labels": 6,
+    "num_relation_types": 14,
+    "wiki_fulltext_new_edges": {
+      "AWARDED_AT": 666
+    },
+    "news_extracted_edges": {
+      "HAS_TOPIC": 289,
+      "MENTIONED_IN": 530,
+      "CO_MENTIONED_NEWS": 1420,
+      "MENTORED": 5,
+      "DIRECTED_ACTOR": 13,
+      "AWARDED_AT": 4,
+      "ACTED_IN": 3,
+      "AFFILIATED_WITH": 6,
+      "CO_STARRED": 18,
+      "MARRIED_TO": 26
+    },
+    "emergent_news_nodes": 24,
+    "news_articles_indexed": 180
+  }
+}

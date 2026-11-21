@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <title>CinemaPulse VN — Lắng nghe Mạng xã hội &amp; GraphRAG Multi-hop</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">KG+SLM</span>
+        <div>
+          <h1 class="brand-title">CinemaPulse VN <span class="brand-sub">— Nhóm 10 (SNA Cuối kỳ)</span></h1>
+          <p class="brand-desc">Hệ thống Lắng nghe Mạng xã hội Điện ảnh &amp; Sân khấu Việt Nam · GraphRAG Multi-hop + Spark-X2.6-4B (4.1B)</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="slm-pill" class="status-pill status-fallback" title="Trạng thái kết nối Spark-X2.6-4B">
+          <span class="dot"></span>
+          <span id="slm-pill-text">GraphRAG Fallback (Colab offline)</span>
+        </div>
+        <button type="button" id="btn-refresh-news" class="btn btn-primary" title="Thu thập RSS báo chí mới nhất và cập nhật đồ thị">
+          ↻ Cập nhật tin RSS
+        </button>
+        <button type="button" id="btn-theme-toggle" class="btn btn-ghost" aria-label="Chuyển giao diện Sáng/Tối">
+          ◐ Giao diện
+        </button>
+      </div>
+    </div>
+
+    <nav class="tabbar-wrap">
+      <div class="tablist" role="tablist" aria-label="Phân hệ Ứng dụng Lắng nghe Mạng xã hội">
+        <button type="button" role="tab" id="tab-pulse" aria-selected="true" tabindex="0" data-panel="panel-pulse">
+          1. Lắng nghe Mạng xã hội
+        </button>
+        <button type="button" role="tab" id="tab-graphrag" aria-selected="false" tabindex="-1" data-panel="panel-graphrag">
+          2. GraphRAG Multi-hop (Spark-X2.6-4B)
+        </button>
+        <button type="button" role="tab" id="tab-explorer" aria-selected="false" tabindex="-1" data-panel="panel-explorer">
+          3. Lan tỏa &amp; Đường đi Multi-hop
+        </button>
+        <button type="button" role="tab" id="tab-sna" aria-selected="false" tabindex="-1" data-panel="panel-sna">
+          4. Thuật toán SNA &amp; Thế giới nhỏ
+        </button>
+        <button type="button" role="tab" id="tab-eval" aria-selected="false" tabindex="-1" data-panel="panel-eval">
+          5. NER/RE, Đánh giá &amp; Colab SLM
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: SOCIAL LISTENING PULSE -->
+    <section id="panel-pulse" role="tabpanel" aria-labelledby="tab-pulse" tabindex="0">
+      <div class="panel-inner">
+        <div id="kpi-strip" class="kpi-grid"></div>
+
+        <div class="grid-2-uneven">
+          <article class="card">
+            <div class="card-head">
+              <h2>Chủ đề nóng &amp; Cảm xúc theo Cộng đồng Louvain</h2>
+              <span class="muted">Từ 180 bài báo giải trí/văn hóa VN mới nhất</span>
+            </div>
+            <div id="chart-community-sentiment" class="chart-box"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Phân bổ Chủ đề Social Listening</h2>
+              <span id="sentiment-pill-summary" class="muted"></span>
+            </div>
+            <div id="chart-topics" class="chart-box"></div>
+          </article>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <h2 id="buzz-table-caption">Bảng xếp hạng Social Buzz Impact (Nghệ sĩ nóng nhất)</h2>
+              <span class="muted">Click vào tên nghệ sĩ để soi lan tỏa 2-hop</span>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="buzz-table-caption" class="table-wrapper">
+              <table id="table-buzz">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Nghệ sĩ / Thực thể</th>
+                    <th>Số tin</th>
+                    <th>Buzz</th>
+                    <th>Cảm xúc</th>
+                    <th>Cụm / k-Core</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Dòng tin báo chí điện ảnh mới nhất</h2>
+              <div class="filter-row">
+                <select id="filter-topic" aria-label="Lọc theo chủ đề">
+                  <option value="all">Tất cả chủ đề</option>
+                </select>
+                <select id="filter-sentiment" aria-label="Lọc theo cảm xúc">
+                  <option value="all">Mọi cảm xúc</option>
+                  <option value="positive">Tích cực</option>
+                  <option value="neutral">Trung tính</option>
+                  <option value="negative">Tiêu cực</option>
+                </select>
+                <input type="search" id="filter-news-q" placeholder="Tìm tên nghệ sĩ, phim..." aria-label="Tìm tin báo chí">
+              </div>
+            </div>
+            <div id="news-feed" class="news-list"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: GRAPHRAG MULTI-HOP + SPARK-X2.6-4B -->
+    <section id="panel-graphrag" role="tabpanel" aria-labelledby="tab-graphrag" hidden="until-found">
+      <div class="panel-inner">
+        <article class="card">
+          <div class="card-head">
+            <h2>Truy vấn GraphRAG Multi-hop kết hợp SLM XHToken/Spark-X2.6-4B (4.1B ≤ 9B)</h2>
+            <span class="muted">Kết nối trực tiếp Đồ thị Tri thức 24.193 cạnh + Tin báo chí 2026</span>
+          </div>
+
+          <form id="graphrag-form" class="query-form">
+            <div class="query-input-row">
+              <input
+                type="text"
+                id="graphrag-question"
+                value="Mối quan hệ giữa Trấn Thành và Ninh Dương Lan Ngọc trên đồ thị và tin tức báo chí gần đây ra sao?"
+                placeholder="Nhập câu hỏi về quan hệ Multi-hop, xu hướng nghệ sĩ, cụm phim Việt..."
+                required
+              >
+              <button type="submit" id="btn-run-graphrag" class="btn btn-primary">Suy luận Multi-hop</button>
+            </div>
+            <div class="query-options">
+              <label>
+                Độ sâu đồ thị (Hops):
+                <select id="graphrag-hops">
+                  <option value="1">1-hop (Trực tiếp)</option>
+                  <option value="2" selected>2-hop (Bắc cầu Multi-hop)</option>
+                  <option value="3">3-hop (Mở rộng sâu)</option>
+                </select>
+              </label>
+              <label>
+                Thinking Effort (Spark-X2.6-4B):
+                <select id="graphrag-effort">
+                  <option value="none">none (Nhanh)</option>
+                  <option value="low" selected>low (Cân bằng)</option>
+                  <option value="high">high (Suy luận sâu)</option>
+                </select>
+              </label>
+              <div class="sample-chips">
+                <button type="button" class="chip-btn" data-q="Mối quan hệ giữa Trấn Thành và Ninh Dương Lan Ngọc trên đồ thị và tin tức báo chí gần đây ra sao?">Trấn Thành ↔ Lan Ngọc</button>
+                <button type="button" class="chip-btn" data-q="NSƯT Hữu Châu đã đào tạo những nghệ sĩ nào trong tin tức mới và họ kết nối thế nào trên đồ thị?">Thầy Hữu Châu &amp; học trò</button>
+                <button type="button" class="chip-btn" data-q="Đạo diễn Vũ Trường Khoa và NSND Trọng Trinh kết nối cộng đồng VFC và Doãn Quốc Đam như thế nào?">Tổ đội VFC Vũ Trường Khoa</button>
+                <button type="button" class="chip-btn" data-q="Hồng Ánh đóng vai trò cầu nối cộng đồng và nhận đề cử Giải Mai Vàng 2026 như thế nào?">Hồng Ánh &amp; Giải Mai Vàng</button>
+              </div>
+            </div>
+          </form>
+        </article>
+
+        <div class="grid-2-uneven">
+          <article class="card">
+            <div class="card-head">
+              <h2>Kết quả phân tích Multi-hop</h2>
+              <span id="graphrag-meta" class="badge-inline">Sẵn sàng truy vấn</span>
+            </div>
+            <div id="graphrag-answer" class="answer-box"></div>
+            <details id="graphrag-thinking-wrap" class="think-box">
+              <summary>Xem chuỗi suy luận &amp; vết truy xuất đồ thị (Reasoning / Retrieval Trace)</summary>
+              <pre id="graphrag-thinking"></pre>
+            </details>
+            <div id="graphrag-paths" class="paths-box"></div>
+            <div id="graphrag-news" class="related-news-mini"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Đồ thị con Tri thức Multi-hop trực quan</h2>
+              <div class="graph-legend" id="legend-graphrag"></div>
+            </div>
+            <div id="graphrag-svg-wrap" class="graph-canvas"></div>
+            <p class="muted small-note">Màu nút theo nhãn thực thể; đường nét đứt cam là đường đi suy luận Multi-hop. Nhấp đúp nút để xem hồ sơ chi tiết.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ENTITY PROPAGATION & MULTI-HOP PATH EXPLORER -->
+    <section id="panel-explorer" role="tabpanel" aria-labelledby="tab-explorer" hidden="until-found">
+      <div class="panel-inner">
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <h2>Tìm đường đi ngắn nhất Multi-hop giữa 2 thực thể</h2>
+              <span class="muted">Chứng minh kết nối đa chặng trên mạng</span>
+            </div>
+            <div class="path-controls">
+              <div class="input-group">
+                <label for="path-src-input">Thực thể nguồn:</label>
+                <input type="text" id="path-src-input" list="entity-datalist" value="Hữu Châu">
+              </div>
+              <div class="input-group">
+                <label for="path-tgt-input">Thực thể đích:</label>
+                <input type="text" id="path-tgt-input" list="entity-datalist" value="Doãn Quốc Đam">
+              </div>
+              <button type="button" id="btn-find-path" class="btn btn-primary">Tìm đường đi</button>
+            </div>
+            <datalist id="entity-datalist"></datalist>
+            <div class="sample-chips" style="margin-top:0.5rem;">
+              <button type="button" class="chip-btn path-preset" data-s="hữu_châu" data-t="doãn_quốc_đam">Hữu Châu → Doãn Quốc Đam</button>
+              <button type="button" class="chip-btn path-preset" data-s="trấn_thành" data-t="như_quỳnh_(diễn_viên)">Trấn Thành → NSND Như Quỳnh</button>
+              <button type="button" class="chip-btn path-preset" data-s="công_ninh" data-t="hồng_ánh">NSƯT Công Ninh → Hồng Ánh</button>
+            </div>
+            <div id="path-results-list" class="paths-box"></div>
+            <div id="path-svg-wrap" class="graph-canvas"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Hồ sơ &amp; Bản đồ Lan tỏa Tin tức (1–3 hops)</h2>
+              <div class="path-controls-inline">
+                <input type="text" id="entity-inspect-input" list="entity-datalist" value="Ninh Dương Lan Ngọc" aria-label="Chọn thực thể soi lan tỏa">
+                <button type="button" id="btn-inspect-entity" class="btn btn-primary">Soi lan tỏa</button>
+              </div>
+            </div>
+            <div id="entity-profile-stats" class="profile-metrics"></div>
+            <div id="entity-svg-wrap" class="graph-canvas"></div>
+            <div id="entity-related-news" class="related-news-mini"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SNA ALGORITHMS (SMALL-WORLD, PAGERANK, LOUVAIN, K-CORE) -->
+    <section id="panel-sna" role="tabpanel" aria-labelledby="tab-sna" hidden="until-found">
+      <div class="panel-inner">
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <h2>Chứng minh Thế giới nhỏ (Small-World) vs Erdős–Rényi (n=10)</h2>
+              <span id="sw-badge" class="badge-inline badge-ok"></span>
+            </div>
+            <div id="sw-summary-table-wrap" tabindex="0" role="region" aria-labelledby="sw-table-title" class="table-wrapper">
+              <table id="table-small-world">
+                <caption id="sw-table-title" class="sr-only">So sánh chỉ số Thế giới nhỏ trước và sau làm giàu</caption>
+                <thead>
+                  <tr>
+                    <th>Chỉ số tô-pô GCC</th>
+                    <th>Mạng Gốc (Giữa kỳ)</th>
+                    <th>Sau Làm giàu</th>
+                    <th>Mạng Ngẫu nhiên ER</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <h3 class="subhead">Phân bố khoảng cách ngắn nhất toàn mạng (chứng minh 6 bước cách biệt)</h3>
+            <div id="chart-small-world-hops" class="chart-box"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Cấu trúc Hạt nhân k-Core &amp; Ma trận Tương quan Spearman</h2>
+              <span id="kcore-badge" class="badge-inline"></span>
+            </div>
+            <div id="chart-kcore-shells" class="chart-box"></div>
+            <h3 class="subhead">Tương quan thứ hạng Spearman giữa 5 thuật toán xếp hạng</h3>
+            <div tabindex="0" role="region" aria-label="Ma trận tương quan Spearman" class="table-wrapper">
+              <table id="table-spearman">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <h2 id="ranking-table-caption">Bảng xếp hạng Nghệ sĩ theo thuật toán đồ thị</h2>
+              <select id="select-ranking-metric" aria-label="Chọn thuật toán xếp hạng">
+                <option value="top20_pagerank">PageRank (d=0.85)</option>
+                <option value="top15_betweenness">Betweenness (Cầu nối)</option>
+                <option value="top15_closeness">Closeness (Lan tỏa nhanh)</option>
+                <option value="top15_eigenvector">Eigenvector Centrality</option>
+                <option value="top15_hits_authority">HITS Authority</option>
+                <option value="top15_hits_hub">HITS Hub (Đạo diễn trung tâm)</option>
+              </select>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="ranking-table-caption" class="table-wrapper">
+              <table id="table-sna-ranking">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Nghệ sĩ</th>
+                    <th>Điểm số</th>
+                    <th>Bậc vào</th>
+                    <th>k-Core</th>
+                    <th>Cụm / Tin mới</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2 id="brokers-table-caption">Cộng đồng Louvain &amp; Cầu nối liên cụm (Brokers)</h2>
+              <span class="muted" id="modularity-compare"></span>
+            </div>
+            <div id="louvain-summary-list" class="comm-cards"></div>
+            <h3 class="subhead">Top Cầu nối chiến lược giữa các cộng đồng nghệ thuật</h3>
+            <div tabindex="0" role="region" aria-labelledby="brokers-table-caption" class="table-wrapper">
+              <table id="table-brokers">
+                <thead>
+                  <tr>
+                    <th>Nghệ sĩ cầu nối</th>
+                    <th>Số cụm nối</th>
+                    <th>Participation P</th>
+                    <th>Betweenness</th>
+                    <th>Broker Score</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ENRICHMENT EVALUATION & COLAB SPARK-X2.6-4B -->
+    <section id="panel-eval" role="tabpanel" aria-labelledby="tab-eval" hidden="until-found">
+      <div class="panel-inner">
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <h2>Cấu hình SLM XHToken/Spark-X2.6-4B trên Google Colab</h2>
+              <span id="slm-detail-badge" class="badge-inline"></span>
+            </div>
+            <form id="slm-config-form" class="slm-form">
+              <label for="slm-url-input">URL Cloudflare Tunnel từ Google Colab (`colab exec -f colab/spark_x26_server.py`):</label>
+              <div class="query-input-row">
+                <input type="url" id="slm-url-input" placeholder="https://xxxx-xxxx.trycloudflare.com">
+                <button type="submit" class="btn btn-primary">Lưu &amp; Kiểm tra</button>
+              </div>
+            </form>
+            <div id="slm-status-detail" class="slm-status-box"></div>
+            <h3 class="subhead">Quy trình triển khai chuẩn trên <code>google-colab-cli</code></h3>
+            <pre class="code-panel"><code># 1. Cài đặt google-colab-cli (Linux / macOS / WSL2 / Windows uv)
+uv tool install --python 3.12 google-colab-cli
+
+# 2. Khởi tạo GPU runtime và chạy Spark-X2.6-4B Server
+colab new -s spark-x26-sna --gpu T4
+colab install -s spark-x26-sna transformers==4.57.1 fastapi uvicorn accelerate huggingface_hub
+colab exec -s spark-x26-sna -f colab/spark_x26_server.py</code></pre>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2 id="eval-compare-caption">So sánh Đồ thị Trước vs. Sau Làm giàu</h2>
+              <span id="integrity-badge" class="badge-inline badge-ok"></span>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="eval-compare-caption" class="table-wrapper">
+              <table id="table-before-after">
+                <thead>
+                  <tr>
+                    <th>Tiêu chí định lượng</th>
+                    <th>Giữa kỳ (Gốc)</th>
+                    <th>Thực thể Làm giàu</th>
+                    <th>Toàn Đồ thị Tri thức</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div id="audit-summary-box" class="audit-callout"></div>
+          </article>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <h2 id="ner-table-caption">Đánh giá Mô hình NER Hybrid (GroupSplit 80/20 theo bài Wikipedia)</h2>
+              <span id="ner-macro-badge" class="badge-inline"></span>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="ner-table-caption" class="table-wrapper">
+              <table id="table-ner-metrics">
+                <thead>
+                  <tr>
+                    <th>Lớp thực thể</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1-Score</th>
+                    <th>Support</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2 id="re-table-caption">Đánh giá Mô hình Trích xuất Quan hệ RE (Stratified Split 80/20)</h2>
+              <span id="re-macro-badge" class="badge-inline"></span>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="re-table-caption" class="table-wrapper">
+              <table id="table-re-metrics">
+                <thead>
+                  <tr>
+                    <th>Loại quan hệ</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1-Score</th>
+                    <th>Support</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Nhóm 10 (Vũ Tiến Tuấn Trung - 23020576 &amp; Đặng Anh Quế - 23020565) · Phân tích Mạng Xã hội · UET-VNU</span>
+  </footer>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

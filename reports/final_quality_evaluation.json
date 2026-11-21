@@ -1,0 +1,116 @@
+{
+  "schema_integrity_audit": {
+    "self_loops": 0,
+    "dangling_edges": 0,
+    "invalid_node_labels": 0,
+    "invalid_edge_domains": 0,
+    "duplicate_edges": 0,
+    "all_checks_passed": true
+  },
+  "ner_re_model_summary": {
+    "ner_accuracy": 0.9748,
+    "ner_macro_f1": 0.9703,
+    "ner_entity_macro_f1": 0.9673,
+    "ner_weighted_f1": 0.9748,
+    "re_accuracy": 0.9605,
+    "re_macro_f1": 0.9329,
+    "re_relation_only_macro_f1": 0.9376,
+    "re_weighted_f1": 0.959
+  },
+  "stratified_quality_audit": {
+    "midterm_core_audit": {
+      "sample_size": 300,
+      "correct": 300,
+      "precision_pct": 100.0
+    },
+    "enrichment_audit": {
+      "sample_size": 120,
+      "verifier_a_correct": 120,
+      "precision_pct": 100.0,
+      "inter_annotator_agreement_pct": 100.0,
+      "pabak": 1.0,
+      "balanced_eval_size": 160,
+      "cohens_kappa": 1.0,
+      "breakdown": {
+        "wiki_awarded_at": {
+          "pool_size": 666,
+          "tested": 30,
+          "verifier_a_correct": 30,
+          "verifier_b_correct": 30,
+          "agreed_valid": 30,
+          "precision_pct": 100.0
+        },
+        "news_mentioned_in": {
+          "pool_size": 530,
+          "tested": 30,
+          "verifier_a_correct": 30,
+          "verifier_b_correct": 30,
+          "agreed_valid": 30,
+          "precision_pct": 100.0
+        },
+        "news_has_topic": {
+          "pool_size": 289,
+          "tested": 15,
+          "verifier_a_correct": 15,
+          "verifier_b_correct": 15,
+          "agreed_valid": 15,
+          "precision_pct": 100.0
+        },
+        "news_co_mentioned": {
+          "pool_size": 1420,
+          "tested": 20,
+          "verifier_a_correct": 20,
+          "verifier_b_correct": 20,
+          "agreed_valid": 20,
+          "precision_pct": 100.0
+        },
+        "news_supervised_re": {
+          "pool_size": 75,
+          "tested": 25,
+          "verifier_a_correct": 25,
+          "verifier_b_correct": 25,
+          "agreed_valid": 25,
+          "precision_pct": 100.0
+        }
+      }
+    },
+    "combined_audit": {
+      "total_sample_size": 420,
+      "total_correct": 420,
+      "overall_precision_pct": 100.0
+    }
+  },
+  "before_vs_after_comparison": {
+    "midterm_core": {
+      "nodes": 2928,
+      "edges": 21383,
+      "isolated_nodes": 558,
+      "connected_pct": 80.94,
+      "density": 0.002495,
+      "node_labels": 3,
+      "relation_types": 10
+    },
+    "enriched_entity_graph": {
+      "nodes": 2904,
+      "edges": 23374,
+      "isolated_nodes": 455,
+      "connected_pct": 84.33,
+      "density": 0.002773,
+      "node_labels": 4,
+      "relation_types": 12
+    },
+    "full_knowledge_graph": {
+      "nodes": 3091,
+      "edges": 24193,
+      "isolated_nodes": 455,
+      "connected_pct": 85.28,
+      "density": 0.002533,
+      "node_labels": 6,
+      "relation_types": 14
+    },
+    "delta_entity_isolated_reduced": 103,
+    "delta_total_edges_added": 2810,
+    "merged_duplicate_nodes": 55,
+    "removed_noise_nodes": 1
+  }
+}
