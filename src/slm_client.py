@@ -28,7 +28,7 @@ class SparkSLMClient:
     MODEL_ID = "XHToken/Spark-X2.6-4B"
     PARAMS_BILLION = 4.1
 
-    def __init__(self, api_base: Optional[str] = None, timeout: float = 60.0):
+    def __init__(self, api_base: Optional[str] = None, timeout: float = 180.0):
         self.timeout = timeout
         self._explicit = bool(api_base)
         self._cfg_mtime: Optional[float] = None

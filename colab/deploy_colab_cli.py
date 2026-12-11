@@ -16,6 +16,9 @@ import sys
 import time
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlparse
+
+import httpx
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SRC_DIR = ROOT_DIR / "src"
@@ -51,6 +54,29 @@ def _flush_windows_dns() -> None:
             subprocess.run(["ipconfig", "/flushdns"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         except Exception:
             pass
+
+
+def _wait_for_doh_dns(url: str, max_wait: float = 60.0) -> bool:
+    """Cho DNS toan cau qua Google DoH truoc khi Windows truy van (tranh cache NXDOMAIN)."""
+    host = urlparse(url).hostname or ""
+    if not host:
+        return False
+    deadline = time.time() + max_wait
+    while time.time() < deadline:
+        try:
+            r = httpx.get(
+                "https://dns.google/resolve",
+                params={"name": host, "type": "A"},
+                headers={"accept": "application/dns-json"},
+                timeout=4.0,
+            )
+            if r.status_code == 200 and r.json().get("Answer"):
+                _flush_windows_dns()
+                return True
+        except Exception:
+            pass
+        time.sleep(2.5)
+    return False
 
 
 def check_live_slm(url: Optional[str] = None, wait_seconds: int = 0, initial_delay: float = 0.0) -> tuple[bool, dict]:
@@ -178,8 +204,9 @@ def ensure_live_colab(session: str, gpu: str) -> int:
         print("[SLM][ERR] Khong bat duoc URL trycloudflare.com tu Colab.")
         return 1
 
-    print(f"[SLM] Da nhan URL Cloudflare: {tunnel_url}. Cho DNS Cloudflare lan truyen (5s) & xac minh /health...")
-    ok, final_st = check_live_slm(url=tunnel_url, wait_seconds=45, initial_delay=5.0)
+    print(f"[SLM] Da nhan URL Cloudflare: {tunnel_url}. Dang cho DNS lan truyen qua DoH & xac minh /health...")
+    _wait_for_doh_dns(tunnel_url, max_wait=60.0)
+    ok, final_st = check_live_slm(url=tunnel_url, wait_seconds=60, initial_delay=3.0)
     if not ok:
         print(f"[SLM][ERR] Tunnel {tunnel_url} chua phan hoi /health 200 OK: {final_st.get('message')}")
         return 1

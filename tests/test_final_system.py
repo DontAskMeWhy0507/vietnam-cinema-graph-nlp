@@ -484,6 +484,18 @@ def test_colab_deployer_and_health_status_guard(monkeypatch):
     assert ok is False
     # Explicitly test with mock explicit base URL
     client = SparkSLMClient(api_base="https://fake-loading.trycloudflare.com")
+    assert client.timeout >= 180.0
     hst = client.health_check()
     assert hst["connected"] is False
     assert "loading" in hst["message"]
+
+    # DoH wait helper succeeds cleanly when Answer is present
+    class _FakeDoHResp:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"Answer": [{"data": "104.16.231.132"}]}
+
+    monkeypatch.setattr(deploy_colab_cli.httpx, "get", lambda *a, **kw: _FakeDoHResp())
+    assert deploy_colab_cli._wait_for_doh_dns("https://unit-test.trycloudflare.com", max_wait=2.0) is True

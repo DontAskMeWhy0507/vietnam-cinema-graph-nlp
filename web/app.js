@@ -421,7 +421,7 @@ async function runGraphRAGQuery(questionText, allowFallback = false) {
   const meta = document.getElementById("graphrag-meta");
   meta.textContent = allowFallback
     ? "Đang tổng hợp Fallback theo xác nhận người dùng..."
-    : "Đang truy xuất đồ thị Multi-hop & gọi SLM Spark-X2.6-4B...";
+    : `Đang truy xuất ${maxHops}-hop & suy luận trên GPU Colab Spark-X2.6-4B (~30–75s)...`;
   try {
     const res = await apiJson("/api/graphrag/query", {
       method: "POST",
