@@ -30,6 +30,8 @@ class SparkSLMClient:
 
     def __init__(self, api_base: Optional[str] = None, timeout: float = 60.0):
         self.timeout = timeout
+        self._explicit = bool(api_base)
+        self._cfg_mtime: Optional[float] = None
         self.api_base = self._resolve_api_base(api_base)
 
     def _resolve_api_base(self, explicit: Optional[str]) -> str:
@@ -40,6 +42,7 @@ class SparkSLMClient:
             return env_url.rstrip("/")
         if os.path.exists(SLM_CONFIG_JSON):
             try:
+                self._cfg_mtime = os.path.getmtime(SLM_CONFIG_JSON)
                 with open(SLM_CONFIG_JSON, mode="r", encoding="utf-8") as f:
                     cfg = json.load(f)
                 return str(cfg.get("api_base", "")).strip().rstrip("/")
@@ -47,15 +50,34 @@ class SparkSLMClient:
                 pass
         return ""
 
+    def _sync_from_config(self) -> None:
+        if self._explicit or os.environ.get("SPARK_API_BASE", "").strip():
+            return
+        if os.path.exists(SLM_CONFIG_JSON):
+            try:
+                mtime = os.path.getmtime(SLM_CONFIG_JSON)
+                if self._cfg_mtime != mtime:
+                    self._cfg_mtime = mtime
+                    with open(SLM_CONFIG_JSON, mode="r", encoding="utf-8") as f:
+                        cfg = json.load(f)
+                    self.api_base = str(cfg.get("api_base", "")).strip().rstrip("/")
+            except Exception:
+                pass
+
     def set_api_base(self, api_base: str) -> Dict[str, Any]:
         cleaned = (api_base or "").strip().rstrip("/")
         self.api_base = cleaned
         os.makedirs(ENRICHED_DIR, exist_ok=True)
         with open(SLM_CONFIG_JSON, mode="w", encoding="utf-8") as f:
             json.dump({"api_base": cleaned, "model": self.MODEL_ID, "params_billion": self.PARAMS_BILLION}, f, indent=2)
+        try:
+            self._cfg_mtime = os.path.getmtime(SLM_CONFIG_JSON)
+        except Exception:
+            pass
         return self.health_check()
 
     def health_check(self) -> Dict[str, Any]:
+        self._sync_from_config()
         if not self.api_base:
             return {
                 "connected": False,
@@ -115,6 +137,7 @@ class SparkSLMClient:
         max_tokens: int = 900,
     ) -> Dict[str, Any]:
         """Gui yeu cau suy luan toi Spark-X2.6-4B; tra ve dict ro rang trang thai & thinking."""
+        self._sync_from_config()
         if not self.api_base:
             return {"ok": False, "mode": "graphrag_extractive_fallback", "content": "", "reasoning_content": ""}
 
