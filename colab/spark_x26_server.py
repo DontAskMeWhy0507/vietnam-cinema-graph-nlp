@@ -7,6 +7,7 @@ mo OpenAI-compatible REST API + Cloudflare Quick Tunnel de ket noi voi Web App S
 
 from __future__ import annotations
 
+import gc
 import os
 import re
 import subprocess
@@ -139,7 +140,7 @@ def health() -> Dict[str, Any]:
         "device": _STATE["device"],
         "gpu_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU",
         "params_billion": 4.1,
-        "server_version": "2",
+        "server_version": "3",
         "tunnel_url": _STATE["tunnel_url"],
     }
 
@@ -200,17 +201,24 @@ def chat_completions(req: ChatRequest) -> Dict[str, Any]:
                     return_tensors="pt",
                 )
             inputs = {k: (v.to(mdl.device) if hasattr(v, "to") else v) for k, v in inputs.items()}
-            with torch.no_grad():
-                out_ids = mdl.generate(
-                    **inputs,
-                    max_new_tokens=req.max_tokens,
-                    do_sample=req.temperature > 0.05,
-                    temperature=max(0.01, req.temperature),
-                    top_p=req.top_p,
-                    top_k=0,
-                )
-            gen_ids = out_ids[0][inputs["input_ids"].shape[-1] :]
-            raw_text = tok.decode(gen_ids, skip_special_tokens=True)
+            out_ids = None
+            try:
+                with torch.no_grad():
+                    out_ids = mdl.generate(
+                        **inputs,
+                        max_new_tokens=min(req.max_tokens, 640),
+                        do_sample=req.temperature > 0.05,
+                        temperature=max(0.01, req.temperature),
+                        top_p=req.top_p,
+                        top_k=0,
+                    )
+                gen_ids = out_ids[0][inputs["input_ids"].shape[-1] :]
+                raw_text = tok.decode(gen_ids, skip_special_tokens=True)
+            finally:
+                del inputs, out_ids
+                gc.collect()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
 
     parsed = parse_thinking_and_answer(raw_text)
     return {

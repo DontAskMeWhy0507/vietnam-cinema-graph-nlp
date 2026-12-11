@@ -133,8 +133,8 @@ def _run_stream(cmd: list[str], env: dict[str, str]) -> tuple[int, str]:
 def ensure_live_colab(session: str, gpu: str) -> int:
     """Dam bao Live Colab SLM da bat & /health OK, tu dong luu vao data/enriched/slm_config.json."""
     ok, st = check_live_slm()
-    if ok and st.get("server_version") == "2":
-        print(f"[SLM][OK] Da ket noi san Live Colab SLM v2: {st.get('api_base')} ({st.get('gpu_name', 'GPU')})")
+    if ok and st.get("server_version") == "3":
+        print(f"[SLM][OK] Da ket noi san Live Colab SLM v3: {st.get('api_base')} ({st.get('gpu_name', 'GPU')})")
         return 0
     if ok:
         print(f"[SLM] Phat hien server Colab phien ban cu (v{st.get('server_version', '1')}), dang nang cap len v2 (sua top_k=0)...")

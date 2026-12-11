@@ -450,11 +450,32 @@ async function runGraphRAGQuery(questionText, allowFallback = false) {
           <span>${escHtml(p.message)}</span><br>
           <span class="muted">Chi tiết: ${escHtml(p.error || "")}</span>
           <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.65rem;">
-            <button type="button" id="btn-goto-slm-tab" class="btn btn-primary">Kết nối Colab SLM (Tab 5)</button>
+            <button type="button" id="btn-reconnect-colab" class="btn btn-primary">Tự bật lại Colab SLM</button>
+            <button type="button" id="btn-goto-slm-tab" class="btn btn-ghost">Cấu hình URL (Tab 5)</button>
             <button type="button" id="btn-consent-fallback" class="btn btn-ghost">Tôi đồng ý dùng tạm Fallback</button>
           </div>
         </div>`;
-      document.getElementById("graphrag-thinking").textContent = "Chưa gọi được Colab SLM. Chờ người dùng kết nối Colab hoặc xác nhận Fallback.";
+      document.getElementById("graphrag-thinking").textContent = "Chưa gọi được Colab SLM. Chờ người dùng kết nối lại Colab hoặc xác nhận Fallback.";
+      document.getElementById("btn-reconnect-colab")?.addEventListener("click", async (ev) => {
+        const b = ev.currentTarget;
+        b.disabled = true;
+        b.textContent = "Đang bật lại Colab GPU (~1–3 phút)...";
+        meta.textContent = "Đang tự khởi động lại Spark-X2.6-4B trên Google Colab...";
+        try {
+          const st = await apiJson("/api/slm/reconnect", { method: "POST" });
+          updateSlmBadges(st);
+          if (st && st.connected) {
+            await runGraphRAGQuery(q, false);
+            return;
+          }
+          meta.textContent = "Chưa bật lại được Colab: " + (st?.message || "Lỗi kết nối");
+        } catch (reErr) {
+          meta.textContent = "Lỗi bật lại Colab: " + reErr.message;
+        } finally {
+          b.disabled = false;
+          b.textContent = "Tự bật lại Colab SLM";
+        }
+      });
       document.getElementById("btn-goto-slm-tab")?.addEventListener("click", () => window.switchToTab("tab-eval"));
       document.getElementById("btn-consent-fallback")?.addEventListener("click", () => runGraphRAGQuery(q, true));
       renderGraphragEvidence(p.reasoning_paths, p.related_news, p.subgraph);

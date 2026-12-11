@@ -7,6 +7,7 @@ Phuc vu giam sat tin tuc dien anh/san khau VN, phan tich SNA, suy luan Multi-hop
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import threading
 from typing import Any, Dict, Optional
@@ -185,6 +186,24 @@ def api_slm_status() -> Dict[str, Any]:
 @app.post("/api/slm/config")
 def api_slm_config(req: SLMConfigReq) -> Dict[str, Any]:
     return get_engine().slm.set_api_base(req.api_base)
+
+
+@app.post("/api/slm/reconnect")
+def api_slm_reconnect() -> Dict[str, Any]:
+    deployer = os.path.join(ROOT_DIR, "colab", "deploy_colab_cli.py")
+    proc = subprocess.run(
+        [sys.executable, deployer, "--ensure-live"],
+        cwd=ROOT_DIR,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=660,
+    )
+    status = get_engine().slm.health_check()
+    status["reconnect_rc"] = proc.returncode
+    status["log_tail"] = (proc.stdout or "")[-600:]
+    return status
 
 
 if __name__ == "__main__":
