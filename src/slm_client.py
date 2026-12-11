@@ -196,7 +196,7 @@ class SparkSLMClient:
         stream: bool = False,
     ) -> Dict[str, Any]:
         use_thinking = reasoning_effort != "none"
-        eff_max_tokens = max(max_tokens, 2600 if reasoning_effort == "low" else 3200 if reasoning_effort == "high" else 1800)
+        eff_max_tokens = max(max_tokens, 2800 if reasoning_effort == "low" else 3400 if reasoning_effort == "high" else 2400)
         template_kwargs: Dict[str, Any] = {"enable_thinking": use_thinking}
         if use_thinking:
             template_kwargs["reasoning_effort"] = reasoning_effort
