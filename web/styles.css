@@ -518,10 +518,13 @@ select, input[type="text"], input[type="url"], input[type="search"] {
   background: var(--surface2);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 0.9rem 1rem;
-  font-size: 0.86rem;
-  line-height: 1.62;
+  padding: 0.85rem 1rem;
+  font-size: 0.85rem;
+  line-height: 1.58;
   white-space: pre-wrap;
+  max-height: 360px;
+  overflow-y: auto;
+  word-break: break-word;
 }
 
 .think-box {

@@ -846,8 +846,10 @@ class CinemaGraphRAGEngine:
         graph_context = "\n".join(ctx_lines)
         prompt = (
             f"Dựa TUYỆT ĐỐI vào dữ liệu Đồ thị Tri thức, chỉ số SNA và tin tức báo chí dưới đây, "
-            f"hãy trả lời câu hỏi một cách sắc sảo, có dẫn chứng từng chặng Multi-hop, chỉ số SNA (PageRank, k-Core, Cộng đồng Louvain) "
-            f"và phân tích dư luận báo chí mới nhất bằng tiếng Việt học thuật rõ ràng.\n\n"
+            f"hãy trả lời NGẮN GỌN, SÚC TÍCH trong khoảng 160–240 chữ (tối đa 4 ý ngắn, KHÔNG dùng dòng phân cách --- hay tiêu đề dài dòng): "
+            f"(1) Chỉ số SNA thực thể hạt giống (PageRank, k-Core, Cộng đồng), "
+            f"(2) Chuỗi kết nối & phạm vi lan tỏa Multi-hop, "
+            f"(3) Dư luận tin báo chí nổi bật. Luôn kết thúc trọn câu bằng tiếng Việt rõ ràng.\n\n"
             f"CÂU HỎI: {question}\n\n{graph_context}"
         )
 
