@@ -13,7 +13,7 @@ import re
 import sys
 import time
 from collections import Counter, defaultdict, deque
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 import community as community_louvain
 import networkx as nx
@@ -779,14 +779,8 @@ class CinemaGraphRAGEngine:
             for _, a in out[:limit]
         ]
 
-    def query(
-        self,
-        question: str,
-        max_hops: int = 2,
-        reasoning_effort: str = "low",
-        allow_fallback: bool = False,
-    ) -> Dict[str, Any]:
-        """Thực thi suy luận Multi-hop GraphRAG với SLM Spark-X2.6-4B; KHÔNG tự động fallback trừ khi allow_fallback=True."""
+    def _prepare_query_context(self, question: str, max_hops: int = 2) -> Dict[str, Any]:
+        """Truy xuất đồ thị con, chuỗi multi-hop, lan tỏa, tin liên quan và ghép prompt GraphRAG."""
         t0 = time.time()
         max_hops = max(1, min(3, int(max_hops)))
         seeds = self._detect_seed_entities(question)
@@ -814,7 +808,7 @@ class CinemaGraphRAGEngine:
         propagation = self.compute_news_propagation(seed_ids, max_hops=max_hops)
         related_news = self._retrieve_relevant_news(question, seed_ids, limit=6)
 
-        # Tổng hợp ngữ cảnh đồ thị giàu cấu trúc cho Spark-X2.6-4B
+        # Tổng hợp ngữ cảnh đồ thị giàu cấu trúc cho SLM
         ctx_lines: List[str] = []
         ctx_lines.append("=== 1. CHỈ SỐ SNA CỦA THỰC THỂ HẠT GIỐNG ===")
         for s in seeds:
@@ -870,82 +864,111 @@ class CinemaGraphRAGEngine:
             }
             for s in seeds
         ]
+        return {
+            "t0": t0,
+            "max_hops": max_hops,
+            "seeds": seeds,
+            "seed_payload": seed_payload,
+            "subgraph": subgraph,
+            "reasoning_paths": reasoning_paths,
+            "propagation": propagation,
+            "related_news": related_news,
+            "prompt": prompt,
+        }
 
-        slm_res = self.slm.generate(prompt, reasoning_effort=reasoning_effort)
+    def _build_unavailable_payload(self, question: str, ctx: Dict[str, Any], err_detail: str) -> Dict[str, Any]:
+        active_mdl = getattr(self.slm, "active_model", self.slm.MODEL_ID)
+        return {
+            "code": "SLM_UNAVAILABLE",
+            "slm_mode": "slm_unavailable",
+            "requires_user_consent": True,
+            "can_fallback": True,
+            "model_name": active_mdl,
+            "message": (
+                f"Chưa kết nối được bản hoàn chỉnh SLM {active_mdl}. "
+                "Hệ thống KHÔNG tự động dùng Fallback trừ khi bạn bấm đồng ý."
+            ),
+            "error": err_detail,
+            "question": question,
+            "max_hops": ctx["max_hops"],
+            "seed_entities": ctx["seed_payload"],
+            "reasoning_paths": ctx["reasoning_paths"][:4],
+            "propagation": ctx["propagation"],
+            "subgraph": ctx["subgraph"],
+            "related_news": ctx["related_news"],
+            "latency_ms": round((time.time() - ctx["t0"]) * 1000.0, 1),
+        }
+
+    def _build_fallback_answer(self, question: str, ctx: Dict[str, Any]) -> Tuple[str, str]:
+        """Tổng hợp câu trả lời Extractive Grounded Fallback khi người dùng đã chủ động đồng ý."""
+        max_hops = ctx["max_hops"]
+        seeds = ctx["seeds"]
+        subgraph = ctx["subgraph"]
+        reasoning_paths = ctx["reasoning_paths"]
+        propagation = ctx["propagation"]
+        related_news = ctx["related_news"]
+
+        parts: List[str] = [
+            f"**[Chế độ Fallback do người dùng đồng ý]** *Phân tích GraphRAG Multi-hop ({max_hops} chặng) cho:* *\"{question}\"*\n"
+        ]
+        seed_desc = ", ".join(
+            f"**{s['name']}** (`{s['label']}`, Cụm `C{s['community']}`, k-Core=`{s['k_core']}`, PageRank=`{s['pagerank']:.5f}`, `{s['news_mentions']}` tin báo, cảm xúc `{s['avg_sentiment']:+.2f}`)"
+            for s in seeds
+        )
+        parts.append(f"1. **Thực thể hạt giống & Vị thế SNA:** {seed_desc}.")
+        parts.append(
+            f"2. **Phạm vi lan tỏa thông tin ({max_hops}-hop):** Tiếp cận **{propagation['hop1_count']}** thực thể trực tiếp ở bước 1 và **{propagation['hop2_count']}** thực thể gián tiếp ở bước 2, vươn tới **{propagation['communities_reached_count']}** cộng đồng nghệ thuật Louvain."
+        )
+        if reasoning_paths:
+            parts.append("3. **Đường đi suy luận Multi-hop phát hiện:**")
+            for rp in reasoning_paths[:3]:
+                chain = " → ".join(
+                    f"{st['from_name']} *[{st['rel_type']}]* {st['to_name']}" if idx == 0 else f"*[{st['rel_type']}]* {st['to_name']}"
+                    for idx, st in enumerate(rp["steps"])
+                )
+                parts.append(f"   - ({rp['hops']} bước): {chain}")
+        if propagation["key_connected_artists"]:
+            nbr_s = ", ".join(
+                f"{k['name']} ({k['hop']}-hop, C{k['community']}, k-Core={k['k_core']})"
+                for k in propagation["key_connected_artists"][:5]
+            )
+            parts.append(f"4. **Nghệ sĩ liên kết nổi bật chịu tác động lan tỏa:** {nbr_s}.")
+        if related_news:
+            parts.append("5. **Dòng chảy Social Listening báo chí mới nhất:**")
+            for a in related_news[:4]:
+                parts.append(
+                    f"   - *[{a['source']}, {a['published_at'][:10]}, {a['sentiment_label']} ({a['sentiment_score']:+.2f})]* **{a['title']}**"
+                )
+        answer = "\n".join(parts)
+        thinking = (
+            f"[GraphRAG Trace - Extractive Fallback (User Consented)]\n"
+            f"- Seeds: {[s['id'] for s in seeds]}\n"
+            f"- Multi-hop Subgraph: {len(subgraph['nodes'])} nodes, {len(subgraph['edges'])} edges (max_hops={max_hops})\n"
+            f"- News Grounded: {len(related_news)} articles\n"
+            f"- Status: Người dùng đã xác nhận chạy chế độ Fallback tạm thời khi SLM chưa kết nối."
+        )
+        return answer, thinking
+
+    def query(
+        self,
+        question: str,
+        max_hops: int = 2,
+        reasoning_effort: str = "none",
+        allow_fallback: bool = False,
+    ) -> Dict[str, Any]:
+        """Thực thi suy luận Multi-hop GraphRAG với SLM; KHÔNG tự động fallback trừ khi allow_fallback=True."""
+        ctx = self._prepare_query_context(question=question, max_hops=max_hops)
+        slm_res = self.slm.generate(ctx["prompt"], reasoning_effort=reasoning_effort)
         if slm_res.get("ok") and slm_res.get("content"):
             answer = slm_res["content"]
             thinking = slm_res.get("reasoning_content", "")
             slm_mode = slm_res.get("mode", "live_colab_spark")
             fallback_used = False
         elif not allow_fallback:
-            err_detail = slm_res.get("error") or (
-                "Chưa bật Local SLM (RTX 5060) hoặc chưa cấu hình URL Colab Cloudflare."
-            )
-            active_mdl = getattr(self.slm, "active_model", self.slm.MODEL_ID)
-            raise SLMUnavailableError(
-                {
-                    "code": "SLM_UNAVAILABLE",
-                    "slm_mode": "slm_unavailable",
-                    "requires_user_consent": True,
-                    "can_fallback": True,
-                    "model_name": active_mdl,
-                    "message": (
-                        f"Chưa kết nối được bản hoàn chỉnh SLM {active_mdl}. "
-                        "Hệ thống KHÔNG tự động dùng Fallback trừ khi bạn bấm đồng ý."
-                    ),
-                    "error": err_detail,
-                    "question": question,
-                    "max_hops": max_hops,
-                    "seed_entities": seed_payload,
-                    "reasoning_paths": reasoning_paths[:4],
-                    "propagation": propagation,
-                    "subgraph": subgraph,
-                    "related_news": related_news,
-                    "latency_ms": round((time.time() - t0) * 1000.0, 1),
-                }
-            )
+            err_detail = slm_res.get("error") or "Chưa bật Local SLM (RTX 5060) hoặc chưa cấu hình URL Colab Cloudflare."
+            raise SLMUnavailableError(self._build_unavailable_payload(question, ctx, err_detail))
         else:
-            # Chỉ chạy Grounded Extractive GraphRAG Synthesizer khi người dùng chủ động đồng ý (allow_fallback=True)
-            parts: List[str] = []
-            parts.append(
-                f"**[Chế độ Fallback do người dùng đồng ý]** *Phân tích GraphRAG Multi-hop ({max_hops} chặng) cho:* *\"{question}\"*\n"
-            )
-            seed_desc = ", ".join(
-                f"**{s['name']}** (`{s['label']}`, Cụm `C{s['community']}`, k-Core=`{s['k_core']}`, PageRank=`{s['pagerank']:.5f}`, `{s['news_mentions']}` tin báo, cảm xúc `{s['avg_sentiment']:+.2f}`)"
-                for s in seeds
-            )
-            parts.append(f"1. **Thực thể hạt giống & Vị thế SNA:** {seed_desc}.")
-            parts.append(
-                f"2. **Phạm vi lan tỏa thông tin ({max_hops}-hop):** Tiếp cận **{propagation['hop1_count']}** thực thể trực tiếp ở bước 1 và **{propagation['hop2_count']}** thực thể gián tiếp ở bước 2, vươn tới **{propagation['communities_reached_count']}** cộng đồng nghệ thuật Louvain."
-            )
-            if reasoning_paths:
-                parts.append("3. **Đường đi suy luận Multi-hop phát hiện:**")
-                for rp in reasoning_paths[:3]:
-                    chain = " → ".join(
-                        f"{st['from_name']} *[{st['rel_type']}]* {st['to_name']}" if idx == 0 else f"*[{st['rel_type']}]* {st['to_name']}"
-                        for idx, st in enumerate(rp["steps"])
-                    )
-                    parts.append(f"   - ({rp['hops']} bước): {chain}")
-            if propagation["key_connected_artists"]:
-                nbr_s = ", ".join(
-                    f"{k['name']} ({k['hop']}-hop, C{k['community']}, k-Core={k['k_core']})"
-                    for k in propagation["key_connected_artists"][:5]
-                )
-                parts.append(f"4. **Nghệ sĩ liên kết nổi bật chịu tác động lan tỏa:** {nbr_s}.")
-            if related_news:
-                parts.append("5. **Dòng chảy Social Listening báo chí mới nhất:**")
-                for a in related_news[:4]:
-                    parts.append(
-                        f"   - *[{a['source']}, {a['published_at'][:10]}, {a['sentiment_label']} ({a['sentiment_score']:+.2f})]* **{a['title']}**"
-                    )
-            answer = "\n".join(parts)
-            thinking = (
-                f"[GraphRAG Trace - Extractive Fallback (User Consented)]\n"
-                f"- Seeds: {[s['id'] for s in seeds]}\n"
-                f"- Multi-hop Subgraph: {len(subgraph['nodes'])} nodes, {len(subgraph['edges'])} edges (max_hops={max_hops})\n"
-                f"- News Grounded: {len(related_news)} articles\n"
-                f"- Status: Người dùng đã xác nhận chạy chế độ Fallback tạm thời khi Colab chưa kết nối."
-            )
+            answer, thinking = self._build_fallback_answer(question, ctx)
             slm_mode = "graphrag_extractive_fallback"
             fallback_used = True
 
@@ -956,14 +979,89 @@ class CinemaGraphRAGEngine:
             "slm_mode": slm_mode,
             "fallback_used": fallback_used,
             "model_name": getattr(self.slm, "active_model", self.slm.MODEL_ID),
-            "max_hops": max_hops,
-            "seed_entities": seed_payload,
-            "reasoning_paths": reasoning_paths[:4],
-            "propagation": propagation,
-            "subgraph": subgraph,
-            "related_news": related_news,
-            "latency_ms": round((time.time() - t0) * 1000.0, 1),
+            "max_hops": ctx["max_hops"],
+            "seed_entities": ctx["seed_payload"],
+            "reasoning_paths": ctx["reasoning_paths"][:4],
+            "propagation": ctx["propagation"],
+            "subgraph": ctx["subgraph"],
+            "related_news": ctx["related_news"],
+            "latency_ms": round((time.time() - ctx["t0"]) * 1000.0, 1),
         }
+
+    def prepare_stream(
+        self,
+        question: str,
+        max_hops: int = 2,
+        reasoning_effort: str = "none",
+        allow_fallback: bool = False,
+    ) -> Iterator[Dict[str, Any]]:
+        """Kiểm tra SLM trước rồi trả về generator stream từng token kiểu ChatGPT."""
+        ctx = self._prepare_query_context(question=question, max_hops=max_hops)
+        status = self.slm.health_check()
+        connected = bool(status.get("connected"))
+        if not connected and not allow_fallback:
+            err_detail = status.get("message") or "Chưa bật Local SLM (RTX 5060) hoặc chưa cấu hình URL Colab Cloudflare."
+            raise SLMUnavailableError(self._build_unavailable_payload(question, ctx, err_detail))
+
+        active_mdl = status.get("model") or getattr(self.slm, "active_model", self.slm.MODEL_ID)
+
+        def _gen() -> Iterator[Dict[str, Any]]:
+            yield {
+                "type": "evidence",
+                "question": question,
+                "max_hops": ctx["max_hops"],
+                "model_name": active_mdl,
+                "seed_entities": ctx["seed_payload"],
+                "reasoning_paths": ctx["reasoning_paths"][:4],
+                "propagation": ctx["propagation"],
+                "subgraph": ctx["subgraph"],
+                "related_news": ctx["related_news"],
+            }
+            if not connected:
+                fb_ans, fb_think = self._build_fallback_answer(question, ctx)
+                yield {"type": "thinking_delta", "delta": fb_think}
+                words = fb_ans.split(" ")
+                for i in range(0, len(words), 4):
+                    chunk = " ".join(words[i : i + 4]) + (" " if i + 4 < len(words) else "")
+                    yield {"type": "content_delta", "delta": chunk}
+                    time.sleep(0.015)
+                yield {
+                    "type": "done",
+                    "slm_mode": "graphrag_extractive_fallback",
+                    "fallback_used": True,
+                    "model_name": active_mdl,
+                    "latency_ms": round((time.time() - ctx["t0"]) * 1000.0, 1),
+                }
+                return
+
+            has_content = False
+            think_buf: List[str] = []
+            mode_out = status.get("mode", "live_local_spark")
+            for ev in self.slm.stream_generate(ctx["prompt"], reasoning_effort=reasoning_effort):
+                etype = ev.get("type")
+                if etype == "thinking_delta":
+                    think_buf.append(ev["delta"])
+                    yield ev
+                elif etype == "content_delta":
+                    has_content = True
+                    yield ev
+                elif etype == "error":
+                    yield ev
+                    return
+                elif etype == "done":
+                    mode_out = ev.get("mode", mode_out)
+            if not has_content and think_buf:
+                fallback_from_think = "".join(think_buf).strip()
+                yield {"type": "content_delta", "delta": fallback_from_think}
+            yield {
+                "type": "done",
+                "slm_mode": mode_out,
+                "fallback_used": False,
+                "model_name": active_mdl,
+                "latency_ms": round((time.time() - ctx["t0"]) * 1000.0, 1),
+            }
+
+        return _gen()
 
 
 def selected_ids_pairs(s_ids: Set[str], G: nx.MultiDiGraph) -> List[Tuple[str, str]]:

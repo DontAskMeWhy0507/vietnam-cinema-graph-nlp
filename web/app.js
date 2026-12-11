@@ -411,40 +411,112 @@ function renderGraphragEvidence(pathsList, newsList, subgraph) {
   }
 }
 
+function renderMarkdownLite(text) {
+  return escHtml(text)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>");
+}
+
 async function runGraphRAGQuery(questionText, allowFallback = false) {
   const q = (questionText || document.getElementById("graphrag-question").value).trim();
   if (!q) return;
   document.getElementById("graphrag-question").value = q;
   const maxHops = Number(document.getElementById("graphrag-hops").value || 2);
-  const effort = document.getElementById("graphrag-effort").value || "low";
+  const effort = document.getElementById("graphrag-effort").value || "none";
+
+  if (STATE.graphragAbort) {
+    STATE.graphragAbort.abort();
+  }
+  const ctrl = new AbortController();
+  STATE.graphragAbort = ctrl;
 
   const meta = document.getElementById("graphrag-meta");
+  const ansEl = document.getElementById("graphrag-answer");
+  const thinkEl = document.getElementById("graphrag-thinking");
+
   meta.textContent = allowFallback
     ? "Đang tổng hợp Fallback theo xác nhận người dùng..."
-    : `Đang truy xuất ${maxHops}-hop & suy luận trên SLM (~1–8s Local GPU)...`;
+    : `Đang truy xuất ${maxHops}-hop & nối SLM Local RTX 5060...`;
+  meta.className = "badge-inline";
+
   try {
-    const res = await apiJson("/api/graphrag/query", {
+    const resp = await fetch("/api/graphrag/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: q, max_hops: maxHops, reasoning_effort: effort, allow_fallback: allowFallback }),
+      signal: ctrl.signal,
     });
-    const isLive = res.slm_mode === "live_colab_spark" || res.slm_mode === "live_local_spark";
-    const modeLabel = res.slm_mode === "live_local_spark"
-      ? `Local RTX GPU (${res.model_name})`
-      : res.slm_mode === "live_colab_spark"
-        ? `Colab Live (${res.model_name})`
-        : "Fallback (Người dùng đã đồng ý)";
-    meta.textContent = `${modeLabel} · ${res.max_hops}-hop · ${res.latency_ms} ms`;
-    meta.className = `badge-inline ${isLive ? "badge-ok" : "badge-warn"}`;
+    if (!resp.ok) {
+      const errText = await resp.text();
+      const err = new Error(`HTTP ${resp.status}: ${errText}`);
+      err.status = resp.status;
+      try {
+        err.payload = JSON.parse(errText);
+      } catch (_) {
+        err.payload = null;
+      }
+      throw err;
+    }
+    if (!resp.body) {
+      throw new Error("Trình duyệt không hỗ trợ streaming response body.");
+    }
 
-    const formattedAns = escHtml(res.answer)
-      .replace(/`([^`]+)`/g, "<code>$1</code>")
-      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-      .replace(/\*(.+?)\*/g, "<em>$1</em>");
-    document.getElementById("graphrag-answer").innerHTML = formattedAns;
-    document.getElementById("graphrag-thinking").textContent = res.thinking_trace || "Không có trace suy luận.";
-    renderGraphragEvidence(res.reasoning_paths, res.related_news, res.subgraph);
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buf = "";
+    let rawAns = "";
+    let rawThink = "";
+    let activeModel = "XHToken/Spark-X2.6-1.7B";
+
+    ansEl.innerHTML = '<span class="typing-cursor">▍</span>';
+    thinkEl.textContent = "";
+
+    const handleEvent = (ev) => {
+      if (!ev || !ev.type) return;
+      if (ev.type === "evidence") {
+        activeModel = ev.model_name || activeModel;
+        meta.textContent = `Đang stream từng chữ từ ${activeModel} (${maxHops}-hop)...`;
+        renderGraphragEvidence(ev.reasoning_paths, ev.related_news, ev.subgraph);
+      } else if (ev.type === "thinking_delta") {
+        rawThink += ev.delta || "";
+        thinkEl.textContent = rawThink;
+      } else if (ev.type === "content_delta") {
+        rawAns += ev.delta || "";
+        ansEl.innerHTML = renderMarkdownLite(rawAns) + '<span class="typing-cursor">▍</span>';
+      } else if (ev.type === "error") {
+        throw new Error(ev.error || "Lỗi sinh văn bản từ SLM");
+      } else if (ev.type === "done") {
+        const isLive = ev.slm_mode === "live_colab_spark" || ev.slm_mode === "live_local_spark";
+        const modeLabel = ev.slm_mode === "live_local_spark"
+          ? `Local RTX GPU (${ev.model_name || activeModel})`
+          : ev.slm_mode === "live_colab_spark"
+            ? `Colab Live (${ev.model_name || activeModel})`
+            : "Fallback (Người dùng đã đồng ý)";
+        meta.textContent = `${modeLabel} · ${maxHops}-hop · ${ev.latency_ms} ms`;
+        meta.className = `badge-inline ${isLive ? "badge-ok" : "badge-warn"}`;
+        ansEl.innerHTML = renderMarkdownLite(rawAns || "Không nhận được nội dung trả lời.");
+        thinkEl.textContent = rawThink || "Chế độ trả lời nhanh (không dùng <think> trace).";
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop() || "";
+      for (const ln of lines) {
+        const trimmed = ln.trim();
+        if (!trimmed) continue;
+        handleEvent(JSON.parse(trimmed));
+      }
+    }
+    if (buf.trim()) {
+      handleEvent(JSON.parse(buf.trim()));
+    }
   } catch (err) {
+    if (err && err.name === "AbortError") return;
     if (err.status === 503 && err.payload && err.payload.code === "SLM_UNAVAILABLE") {
       const p = err.payload;
       meta.textContent = `Yêu cầu bản hoàn chỉnh ${p.model_name || "SLM"} (Chưa kết nối)`;

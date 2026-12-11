@@ -643,3 +643,15 @@ select, input[type="text"], input[type="url"], input[type="search"] {
   color: var(--muted);
   border-top: 1px solid var(--border);
 }
+
+.typing-cursor {
+  display: inline-block;
+  margin-left: 2px;
+  color: var(--accent);
+  font-weight: 700;
+  animation: blinkCursor 0.85s steps(2, start) infinite;
+}
+
+@keyframes blinkCursor {
+  to { opacity: 0; }
+}

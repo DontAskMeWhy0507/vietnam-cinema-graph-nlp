@@ -6,6 +6,7 @@ Phuc vu giam sat tin tuc dien anh/san khau VN, phan tich SNA, suy luan Multi-hop
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -71,7 +72,7 @@ def get_engine() -> CinemaGraphRAGEngine:
 class GraphRAGQueryReq(BaseModel):
     question: str
     max_hops: int = 2
-    reasoning_effort: str = "low"
+    reasoning_effort: str = "none"
     allow_fallback: bool = False
 
 
@@ -140,6 +141,31 @@ def api_graphrag_query(req: GraphRAGQueryReq):
         )
     except SLMUnavailableError as exc:
         return JSONResponse(status_code=503, content=exc.payload)
+
+
+@app.post("/api/graphrag/stream")
+def api_graphrag_stream(req: GraphRAGQueryReq):
+    if not req.question.strip():
+        raise HTTPException(status_code=400, detail="Câu hỏi không được để trống")
+    try:
+        gen = get_engine().prepare_stream(
+            question=req.question.strip(),
+            max_hops=req.max_hops,
+            reasoning_effort=req.reasoning_effort,
+            allow_fallback=req.allow_fallback,
+        )
+    except SLMUnavailableError as exc:
+        return JSONResponse(status_code=503, content=exc.payload)
+
+    def _ndjson_iter():
+        for ev in gen:
+            yield json.dumps(ev, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(
+        _ndjson_iter(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/api/entity/search")

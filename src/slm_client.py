@@ -11,7 +11,7 @@ import json
 import os
 import re
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterator, Optional
 
 import httpx
 
@@ -187,6 +187,33 @@ class SparkSLMClient:
             "message": "Server SLM khong phan hoi 200 OK.",
         }
 
+    def _build_payload(
+        self,
+        prompt: str,
+        system: str,
+        reasoning_effort: str,
+        max_tokens: int,
+        stream: bool = False,
+    ) -> Dict[str, Any]:
+        use_thinking = reasoning_effort != "none"
+        eff_max_tokens = max(max_tokens, 2400 if reasoning_effort == "low" else 3000 if reasoning_effort == "high" else 750)
+        template_kwargs: Dict[str, Any] = {"enable_thinking": use_thinking}
+        if use_thinking:
+            template_kwargs["reasoning_effort"] = reasoning_effort
+
+        return {
+            "model": self.active_model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+            "max_tokens": eff_max_tokens,
+            "temperature": 0.35,
+            "stream": stream,
+            "reasoning_effort": reasoning_effort,
+            "chat_template_kwargs": template_kwargs,
+        }
+
     def generate(
         self,
         prompt: str,
@@ -200,24 +227,8 @@ class SparkSLMClient:
             return {"ok": False, "mode": "graphrag_extractive_fallback", "content": "", "reasoning_content": ""}
 
         is_local = self._is_local()
-        use_thinking = reasoning_effort != "none"
-        eff_max_tokens = max(max_tokens, 2400 if reasoning_effort == "low" else 3000 if reasoning_effort == "high" else 750)
-        template_kwargs: Dict[str, Any] = {"enable_thinking": use_thinking}
-        if use_thinking:
-            template_kwargs["reasoning_effort"] = reasoning_effort
-
         t0 = time.time()
-        payload = {
-            "model": self.active_model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": prompt},
-            ],
-            "max_tokens": eff_max_tokens,
-            "temperature": 0.35,
-            "reasoning_effort": reasoning_effort,
-            "chat_template_kwargs": template_kwargs,
-        }
+        payload = self._build_payload(prompt, system, reasoning_effort, max_tokens, stream=False)
         try:
             with httpx.Client(timeout=self.timeout, follow_redirects=True, trust_env=(not is_local)) as client:
                 r = client.post(f"{self.api_base}/v1/chat/completions", json=payload)
@@ -255,3 +266,74 @@ class SparkSLMClient:
             "content": "",
             "reasoning_content": "",
         }
+
+    def stream_generate(
+        self,
+        prompt: str,
+        system: str = "Bạn là chuyên gia phân tích Mạng xã hội Điện ảnh - Sân khấu Việt Nam.",
+        reasoning_effort: str = "none",
+        max_tokens: int = 900,
+    ) -> Iterator[Dict[str, Any]]:
+        """Stream tung token/chu tu OpenAI-compatible SLM (/v1/chat/completions stream=true)."""
+        self._sync_from_config()
+        if not self.api_base:
+            yield {"type": "error", "error": "Chua ket noi Local SLM (RTX 5060) hay Colab URL."}
+            return
+
+        is_local = self._is_local()
+        mode_name = "live_local_spark" if is_local else "live_colab_spark"
+        t0 = time.time()
+        payload = self._build_payload(prompt, system, reasoning_effort, max_tokens, stream=True)
+        in_think_tag = False
+
+        try:
+            with httpx.Client(timeout=self.timeout, follow_redirects=True, trust_env=(not is_local)) as client:
+                with client.stream("POST", f"{self.api_base}/v1/chat/completions", json=payload) as r:
+                    if r.status_code != 200:
+                        body = r.read().decode("utf-8", errors="replace")[:240]
+                        yield {"type": "error", "error": f"Server SLM tra ve HTTP {r.status_code}: {body}"}
+                        return
+                    for line in r.iter_lines():
+                        if not line:
+                            continue
+                        clean = line.strip()
+                        if not clean.startswith("data:"):
+                            continue
+                        data_str = clean[5:].strip()
+                        if data_str == "[DONE]":
+                            break
+                        try:
+                            chunk = json.loads(data_str)
+                        except json.JSONDecodeError:
+                            continue
+                        choices = chunk.get("choices") or []
+                        if not choices:
+                            continue
+                        delta = choices[0].get("delta") or {}
+                        r_tok = delta.get("reasoning_content")
+                        if r_tok:
+                            yield {"type": "thinking_delta", "delta": r_tok}
+                        c_tok = delta.get("content")
+                        if c_tok:
+                            if "<think>" in c_tok:
+                                in_think_tag = True
+                                c_tok = c_tok.replace("<think>", "")
+                            if "</think>" in c_tok:
+                                before, _, after = c_tok.partition("</think>")
+                                if before:
+                                    yield {"type": "thinking_delta", "delta": before}
+                                in_think_tag = False
+                                if after:
+                                    yield {"type": "content_delta", "delta": after}
+                            elif in_think_tag:
+                                yield {"type": "thinking_delta", "delta": c_tok}
+                            else:
+                                yield {"type": "content_delta", "delta": c_tok}
+            yield {
+                "type": "done",
+                "mode": mode_name,
+                "model": self.active_model,
+                "latency_ms": round((time.time() - t0) * 1000, 1),
+            }
+        except Exception as e:
+            yield {"type": "error", "error": str(e)}

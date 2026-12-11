@@ -538,3 +538,37 @@ def test_local_slm_runner_and_local_mode(monkeypatch):
     st = c_local.health_check()
     assert st["connected"] is True
     assert st["mode"] == "live_local_spark"
+
+
+def test_webapp_graphrag_stream_consent_and_ndjson(web_client: TestClient):
+    slm_cfg_path = os.path.join(DATA_ENRICHED_DIR, "slm_config.json")
+    had_cfg = os.path.exists(slm_cfg_path)
+    orig_cfg = open(slm_cfg_path, encoding="utf-8").read() if had_cfg else None
+    orig_url = web_client.get("/api/slm/status").json().get("api_base", "")
+    try:
+        web_client.post("/api/slm/config", json={"api_base": ""})
+        r_block = web_client.post(
+            "/api/graphrag/stream",
+            json={"question": "Phân tích Trấn Thành và Lan Ngọc", "max_hops": 2, "allow_fallback": False},
+        )
+        assert r_block.status_code == 503
+        assert r_block.json()["code"] == "SLM_UNAVAILABLE"
+
+        r_ok = web_client.post(
+            "/api/graphrag/stream",
+            json={"question": "Phân tích Trấn Thành và Lan Ngọc", "max_hops": 2, "allow_fallback": True},
+        )
+        assert r_ok.status_code == 200
+        events = [json.loads(ln) for ln in r_ok.text.splitlines() if ln.strip()]
+        types = [ev["type"] for ev in events]
+        assert types[0] == "evidence"
+        assert "content_delta" in types
+        assert types[-1] == "done"
+        assert events[-1]["fallback_used"] is True
+    finally:
+        web_client.post("/api/slm/config", json={"api_base": orig_url})
+        if had_cfg and orig_cfg is not None:
+            with open(slm_cfg_path, "w", encoding="utf-8") as f:
+                f.write(orig_cfg)
+        elif os.path.exists(slm_cfg_path):
+            os.remove(slm_cfg_path)
