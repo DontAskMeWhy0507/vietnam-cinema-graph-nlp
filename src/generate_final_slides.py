@@ -294,14 +294,7 @@ def add_title_and_footer(slide, title: str, page_no: int, subtitle: Optional[str
         sp.font.color.rgb = C_CYAN
         next_top = 1.48
 
-    # Minimal bottom-right page number (exact TADR style)
-    pg = slide.shapes.add_textbox(Inches(12.25), Inches(7.05), Inches(0.75), Inches(0.32))
-    pgp = pg.text_frame.paragraphs[0]
-    pgp.alignment = PP_ALIGN.RIGHT
-    pgp.text = str(page_no)
-    pgp.font.name = FONT_BODY
-    pgp.font.size = Pt(12.5)
-    pgp.font.color.rgb = C_DARK
+    # Page numbers are stamped uniformly before prs.save(PPTX_OUT)
     return next_top
 
 
@@ -612,15 +605,50 @@ def build_slides() -> str:
     )
     mtf.paragraphs[1].alignment = PP_ALIGN.CENTER
 
-    p1n = s1.shapes.add_textbox(Inches(12.25), Inches(7.05), Inches(0.75), Inches(0.32))
-    p1np = p1n.text_frame.paragraphs[0]
-    p1np.alignment = PP_ALIGN.RIGHT
-    p1np.text = "1"
-    p1np.font.name = FONT_BODY
-    p1np.font.size = Pt(12.5)
-    p1np.font.color.rgb = C_DARK
+    # ==================== SLIDE 2: TEAM CONTRIBUTION (NHOM 10) ====================
+    s_team = prs.slides.add_slide(blank)
+    add_title_and_footer(
+        s_team,
+        "Phân công Công việc & Tỷ lệ Đóng góp — Nhóm 10",
+        2,
+        subtitle="Phân chia đồng đều 50% / 50% khối lượng · Mức độ hoàn thành: 100% mỗi thành viên",
+        bg_path=assets["bg_content"],
+    )
+    add_booktabs_table(
+        s_team, 0.55, 1.62, 12.22, 3.85,
+        headers=["STT", "Thành viên", "Vai trò chính", "Nhiệm vụ chi tiết thực hiện", "Đóng góp"],
+        rows=[
+            [
+                "1",
+                "Vũ Tiến Tuấn Trung\n(Trưởng nhóm)\nMSV: 23020576",
+                "Data Collection, NLP/NER/RE, SLM & Architecture",
+                "• Thu thập 180 bài báo VN (10 kênh RSS) & phân tích cảm xúc/chủ đề.\n"
+                "• CanonicalEntityLinker (gộp 55 cặp trùng, lọc '#'), Hybrid NER (F1=97.03%), Supervised RE + Guard (Acc=96.05%).\n"
+                "• Tích hợp SLM Spark-X2.6-4B (4.1B ≤ 9B) qua google-colab-cli, FastAPI 11 APIs & launcher demo_cuoi_ky.cmd.",
+                "50% nhóm\n(100% HT)",
+            ],
+            [
+                "2",
+                "Đặng Anh Quế\nMSV: 23020565",
+                "Graph Modeling, SNA, GraphRAG, UI & Reporting",
+                "• Mô hình hóa Đồ thị Tri thức (3.091 đỉnh, 24.193 cạnh, 14 quan hệ), kiểm định 420/420 (100%, PABAK=1.0).\n"
+                "• Thuật toán SNA: chứng minh Thế giới nhỏ (σ=69.88, 10 ER), Ranking, Louvain (Q=0.5144) & k-Core (k=18).\n"
+                "• Động cơ GraphRAG Multi-hop, Web App 5 tab CinemaPulse VN, Báo cáo chuẩn arXiv & Slide thuyết trình.",
+                "50% nhóm\n(100% HT)",
+            ],
+        ],
+        col_widths=[0.62, 2.25, 2.15, 5.85, 1.35],
+        font_size=11.8,
+        style="cyan",
+        highlight_rows={0, 1},
+        align_left_cols={1, 2, 3},
+    )
+    add_callout_with_arrow(
+        s_team, assets, 0.68, 5.78, 0.85, 10.6,
+        [("Đánh giá chung: Hai thành viên phối hợp toàn diện (50% + 50% = 100%)", True), ("Hoàn thành đầy đủ 4 phần đề bài (2.0đ + 1.5đ + 4.5đ + 2.0đ = 10.0đ) & 230/230 tests pass", False)],
+    )
 
-    # ==================== SLIDE 2: MOTIVATION (TADR Slide 2) ====================
+    # ==================== SLIDE 3: MOTIVATION (TADR Slide 2) ====================
     s2 = prs.slides.add_slide(blank)
     add_title_and_footer(s2, "Động lực & Bối cảnh Bài toán", 2, bg_path=assets["bg_content"])
 
@@ -1220,13 +1248,15 @@ def build_slides() -> str:
     csp2.font.size = Pt(13)
     csp2.font.color.rgb = C_ROYAL
 
-    p20n = s20.shapes.add_textbox(Inches(12.25), Inches(7.05), Inches(0.75), Inches(0.32))
-    p20np = p20n.text_frame.paragraphs[0]
-    p20np.alignment = PP_ALIGN.RIGHT
-    p20np.text = "20"
-    p20np.font.name = FONT_BODY
-    p20np.font.size = Pt(12.5)
-    p20np.font.color.rgb = C_DARK
+    # Auto-stamp clean bottom-right page numbers 1..N across all slides
+    for idx, sl in enumerate(prs.slides, 1):
+        pg = sl.shapes.add_textbox(Inches(12.25), Inches(7.05), Inches(0.75), Inches(0.32))
+        pgp = pg.text_frame.paragraphs[0]
+        pgp.alignment = PP_ALIGN.RIGHT
+        pgp.text = str(idx)
+        pgp.font.name = FONT_BODY
+        pgp.font.size = Pt(12.5)
+        pgp.font.color.rgb = C_DARK
 
     prs.save(PPTX_OUT)
     print(f"[Slides] Generated {PPTX_OUT} ({len(prs.slides)} slides)")

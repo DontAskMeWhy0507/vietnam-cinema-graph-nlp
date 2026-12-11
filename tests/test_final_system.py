@@ -386,7 +386,7 @@ def test_final_pdf_and_slides_quality():
     assert len(margin_violations) == 0, f"PDF margin violations: {margin_violations[:5]}"
 
     prs = Presentation(pptx_path)
-    assert len(prs.slides) == 20
+    assert len(prs.slides) == 21
     for idx, slide in enumerate(prs.slides, 1):
         has_text = any(getattr(s, "has_text_frame", False) and s.text_frame.text.strip() for s in slide.shapes)
         assert has_text, f"Slide {idx} has no text"
@@ -397,4 +397,18 @@ def test_final_pdf_and_slides_quality():
     slide_pdf_path = os.path.join(REPORTS_DIR, "SLIDE_CUOI_KY_SNA_NHOM10.pdf")
     if os.path.exists(slide_pdf_path):
         sdoc = fitz.open(slide_pdf_path)
-        assert len(sdoc) == 20
+        assert len(sdoc) == 21
+
+    arxiv_pdf = os.path.join(REPORTS_DIR, "BAO_CAO_CUOI_KY_ARXIV.pdf")
+    arxiv_zip = os.path.join(REPORTS_DIR, "arxiv_submission.zip")
+    assert os.path.exists(arxiv_pdf)
+    assert os.path.exists(arxiv_zip)
+    adoc = fitz.open(arxiv_pdf)
+    assert len(adoc) >= 10
+    arxiv_margin_viols = [
+        (i + 1, b[0], b[2])
+        for i, page in enumerate(adoc)
+        for b in page.get_text("blocks")
+        if b[0] < 35 or b[2] > page.rect.width - 35
+    ]
+    assert len(arxiv_margin_viols) == 0, f"arXiv PDF margin violations: {arxiv_margin_viols[:5]}"

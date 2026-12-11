@@ -2,20 +2,21 @@
 
 **Đề tài:** Hệ thống Lắng nghe Mạng xã hội (Social Listening) Điện ảnh & Sân khấu Việt Nam tích hợp Đồ thị Tri thức, GraphRAG Multi-hop và SLM `XHToken/Spark-X2.6-4B` trên `google-colab-cli`.  
 **Thành viên Nhóm 10:** Vũ Tiến Tuấn Trung (23020576) & Đặng Anh Quế (23020565).  
-**Thời lượng dự kiến:** 12 phút (9 phút trình bày & Demo sống + 3 phút Q&A).
+**Thời lượng dự kiến:** **30 phút** theo đúng quy định (20 phút trình bày Slide + 5 phút Demo ứng dụng trực tiếp + 5 phút Hỏi đáp Q&A).  
+**Hạn nộp bài:** Link GitHub (code + dữ liệu), Báo cáo chuẩn arXiv (`BAO_CAO_CUOI_KY_ARXIV.pdf` / `arxiv_submission.zip`) và Slide (`SLIDE_CUOI_KY_SNA_NHOM10.pdf`) trước **23h59 ngày 20/12/2026**.
 
 ---
 
-## Phần 1: Phân vai Thuyết trình 20 Slides (Nhóm 10)
+## Phần 1: Phân vai Thuyết trình 21 Slides (20 phút Slide + 5 phút Demo + 5 phút Q&A)
 
 | Slide | Người trình bày | Thời lượng | Trọng tâm cần nói rõ |
 | :--- | :--- | :---: | :--- |
-| **1–4** | Vũ Tiến Tuấn Trung | 1.5 phút | Mở đầu bài toán: Nâng cấp mạng giữa kỳ (2.928 nút, 21.383 cạnh) thành hệ thống Social Listening sống cho Điện ảnh & Sân khấu VN theo đúng 4 trụ cột (2đ + 1.5đ + 4.5đ + 2đ), nêu 4 thách thức kỹ thuật và sơ đồ kiến trúc 4 tầng. |
-| **5–8** | Vũ Tiến Tuấn Trung | 2.0 phút | **Phần Làm giàu & Đánh giá (2.0đ):** Quét tin RSS từ 10 kênh báo VN $\to$ 180 bài điện ảnh + 666 cạnh `AWARDED_AT` Wikipedia (lưu ý ranh giới viết hoa tiếng Việt tránh nhận nhầm *"khả năng"* thành *"NSƯT Khả Năng"*). Gộp 55 đỉnh trùng, bỏ 1 nhiễu `#`. NER Hybrid F1 = **97,03%**, Supervised RE + Directional Guard Acc = **96,05%** (*Hữu Châu $\to$ 5 học trò* đúng 1 chiều). Audit 420/420 mẫu (**100%**, `PABAK=1.0`, `Balanced Kappa=1.0`), giảm **103 đỉnh cô lập** (`558 -> 455`). |
-| **9–12** | Đặng Anh Quế | 2.5 phút | **Phần Thuật toán SNA (1.5đ):** Chứng minh *Thế giới nhỏ* đối chứng 10 đồ thị ngẫu nhiên Erdős–Rényi: `L = 3.4135` (`ER = 3.2336`), `C = 0.4516` (gấp **73,77 lần** ER), `σ = 69,88 >> 1`, và **99,44%** cặp kết nối trong **$\le 6$ bước**. Nêu rõ tác động làm giàu làm giảm `L` từ `3.5755 -> 3.4135`. Trình bày Spearman Ranking (`In-Degree ↔ PageRank = 0.9249`), Louvain `Q = 0.5144` vs Greedy `0.4645`, lõi `k_max = 18` (54 đỉnh) và Top Brokers (*Kim Xuân* `P=0.7534`, *Hồng Ánh* nối 8 cụm, *Thành Lộc* nối 10 cụm). |
-| **13–15** | Vũ Tiến Tuấn Trung | 2.0 phút | **SLM $\le 9$B & GraphRAG (4.5đ):** Giải thích chọn `XHToken/Spark-X2.6-4B` (~4.1B $\le$ 9B, `<think>` controllable, Apache 2.0), cài `google-colab-cli==0.8.0`, cơ chế Fallback có căn cứ khi Colab offline. So sánh GraphRAG Multi-hop vs Naive RAG, công thức `Social Buzz Impact Score` & kết quả Social Listening trên 180 bài báo. |
-| **16–18** | Đặng Anh Quế | 2.5 phút | **Demo Web App trực tiếp (`CinemaPulse VN`):** Chiếu trực tiếp trên trình duyệt `http://127.0.0.1:8010`: (1) Tab 1 xem KPI & lọc tin theo chủ đề/cảm xúc; (2) Tab 2 gõ truy vấn *Trấn Thành & Ninh Dương Lan Ngọc* xem đồ thị 2-hop; (3) Tab 3 & Tab 4 soi Case Study *Hữu Châu $\to$ Ma Ran Đô $\to$ Doãn Quốc Đam* (2 bước, nối tin Tuổi Trẻ 21/11 với Wikipedia) và bảng Thế giới nhỏ / $k$-Core. |
-| **19–20** | Cả hai | 1.5 phút | Kết luận kiểm thử (`230/230` tests Pass 100%, 0 lỗi Playwright, báo cáo LaTeX 19 trang), nêu thẳng thắn 3 hạn chế & hướng phát triển, mời Thầy đặt câu hỏi. |
+| **1–5** | Vũ Tiến Tuấn Trung | 5.0 phút | Mở đầu bài toán, **Slide 2 nêu rõ Phân công & Tỷ lệ đóng góp (50% / 50%, 100% hoàn thành)**, động lực nâng cấp từ đồ thị giữa kỳ (2.928 nút, 21.383 cạnh) lên hệ thống Social Listening sống, 4 thách thức kỹ thuật và sơ đồ kiến trúc 4 tầng. |
+| **6–9** | Vũ Tiến Tuấn Trung | 4.5 phút | **Phần Làm giàu & Đánh giá (2.0đ):** Quét tin RSS từ 10 kênh báo VN $\to$ 180 bài điện ảnh + 666 cạnh `AWARDED_AT` Wikipedia (ràng buộc viết hoa tiếng Việt tránh nhận nhầm *"khả năng"* thành *"NSƯT Khả Năng"*). Gộp 55 đỉnh trùng, bỏ 1 nhiễu `#`. NER Hybrid F1 = **97,03%**, Supervised RE + Directional Guard Acc = **96,05%** (*Hữu Châu $\to$ 5 học trò* đúng 1 chiều). Audit 420/420 mẫu (**100%**, `PABAK=1.0`, `Balanced Kappa=1.0`), giảm **103 đỉnh cô lập** (`558 -> 455`). |
+| **10–13** | Đặng Anh Quế | 5.0 phút | **Phần Thuật toán SNA (1.5đ):** Chứng minh *Thế giới nhỏ* đối chứng 10 đồ thị ngẫu nhiên Erdős–Rényi: `L = 3.4135` (`ER = 3.2336`), `C = 0.4516` (gấp **73,77 lần** ER), `σ = 69,88 >> 1`, và **99,44%** cặp kết nối trong **$\le 6$ bước**. Nêu rõ tác động làm giàu làm giảm `L` từ `3.5755 -> 3.4135`. Trình bày Spearman Ranking (`In-Degree ↔ PageRank = 0.9249`), Louvain `Q = 0.5144` vs Greedy `0.4645`, lõi `k_max = 18` (54 đỉnh) và Top Brokers (*Kim Xuân* `P=0.7534`, *Hồng Ánh* nối 8 cụm, *Thành Lộc* nối 10 cụm). |
+| **14–16** | Vũ Tiến Tuấn Trung | 3.5 phút | **SLM $\le 9$B & GraphRAG (4.5đ):** Giải thích chọn `XHToken/Spark-X2.6-4B` (~4.1B $\le$ 9B, `<think>` controllable, Apache 2.0), cài `google-colab-cli==0.8.0`, cơ chế Fallback có căn cứ khi Colab offline. So sánh GraphRAG Multi-hop vs Naive RAG, công thức `Social Buzz Impact Score` & kết quả Social Listening trên 180 bài báo. |
+| **17–19 + Live Demo** | Đặng Anh Quế | 5.0 phút *(Demo)* | **Demo Web App trực tiếp (`demo_cuoi_ky.cmd` $\to$ `http://127.0.0.1:8010`):** (1) Tab 1 xem KPI & lọc tin theo chủ đề/cảm xúc; (2) Tab 2 gõ truy vấn *Trấn Thành & Ninh Dương Lan Ngọc* xem đồ thị 2-hop; (3) Tab 3 & Tab 4 soi Case Study *Hữu Châu $\to$ Ma Ran Đô $\to$ Doãn Quốc Đam* (2 bước, nối tin Tuổi Trẻ 21/11 với Wikipedia) và bảng Thế giới nhỏ / $k$-Core. |
+| **20–21 + Q&A** | Cả hai | 2.0 phút *(Slide)* + 5.0 phút *(Q&A)* | Kết luận kiểm thử (`230/230` tests Pass 100%, 0 lỗi Playwright, báo cáo arXiv 15 trang & UET 19 trang), nêu thẳng thắn 3 hạn chế & hướng phát triển, trả lời câu hỏi phản biện của Thầy. |
 
 ---
 

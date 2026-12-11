@@ -14,8 +14,8 @@
 [![Communities](https://img.shields.io/badge/Louvain%20Q-0.5144%20%7C%20k--Core%2018-yellowgreen.svg)]()
 [![SLM Model](https://img.shields.io/badge/SLM%20%E2%89%A4%209B-Spark--X2.6--4B%20(4.1B)-informational.svg)](https://huggingface.co/XHToken/Spark-X2.6-4B)
 [![Tests Passing](https://img.shields.io/badge/Tests-230%2F230%20Passing%20(100%25)-success.svg)]()
-[![Report PDF](https://img.shields.io/badge/LaTeX%20Report-19%20Pages%20PDF-purple.svg)](./reports/BAO_CAO_CUOI_KY_SNA.pdf)
-[![Slide Deck](https://img.shields.io/badge/Presentation-20%20Slides%20PPTX%20%2B%20PDF-coral.svg)](./reports/SLIDE_CUOI_KY_SNA_NHOM10.pdf)
+[![Report PDF](https://img.shields.io/badge/arXiv%20%26%20UET%20Reports-15p%20arXiv%20%7C%2019p%20UET-purple.svg)](./reports/BAO_CAO_CUOI_KY_ARXIV.pdf)
+[![Slide Deck](https://img.shields.io/badge/Presentation-21%20Slides%20PPTX%20%2B%20PDF-coral.svg)](./reports/SLIDE_CUOI_KY_SNA_NHOM10.pdf)
 
 ---
 
@@ -35,7 +35,7 @@
 | **Phần 1: Làm giàu & Phân tích dữ liệu văn bản** | **2.0đ** | • Thu thập dữ liệu làm giàu (0.5đ)<br>• Mô hình nhận dạng thực thể NER (0.5đ)<br>• Mô hình nhận dạng quan hệ RE (0.5đ)<br>• Phương án đánh giá chất lượng đồ thị (0.5đ) | • Thu thập **180 bài báo** tiếng Việt đầy đủ từ 7 đầu báo uy tín (VietnamNet, Thanh Niên, Tuổi Trẻ, Tiền Phong, Dân Trí, VTV News, VnExpress) với phân tích sắc thái (93 pos / 63 neu / 24 neg) và 7 chủ đề.<br>• `CanonicalEntityLinker` gộp **55 cặp trùng**, loại **1** nút nhiễu `#`, phát hiện **24 thực thể mới**; Hybrid NER đạt **Accuracy 97.48%**, **Macro F1 97.03%** (`GroupShuffleSplit` 80/20 N=2.978).<br>• Supervised RE che `[E1]`/`[E2]` + Ràng buộc Ngữ pháp Định hướng đạt **Accuracy 96.05%**, **Macro F1 93.29%** (`StratifiedShuffleSplit` 80/20 N=506).<br>• Đồ thị mở rộng lên **3.091 đỉnh** (6 nhãn), **24.193 cạnh** (14 quan hệ); 0 lỗi schema; kiểm định phân tầng **420/420 mẫu (100.0%)**, **PABAK = 1.0**, **Balanced $\kappa$ = 1.0**; giảm **103 đỉnh thực thể cô lập** (`558 \to 455`). | **Đạt trọn vẹn 2.0 / 2.0đ** |
 | **Phần 2: Thuật toán Phân tích Mạng Xã hội (SNA)** | **1.5đ** | • Chứng minh khái niệm Thế giới nhỏ (0.5đ)<br>• Xếp hạng node bằng thuật toán đồ thị (0.5đ)<br>• Phát hiện cộng đồng & tìm hạt nhân mạng (0.5đ) | • Chứng minh chặt chẽ tính chất **Thế giới nhỏ** so với **10 mạng ngẫu nhiên Erdős–Rényi** trên GCC (2.241 đỉnh): $L = 3.4135$ bước (giảm so với giữa kỳ $3.5755$; $L_{\text{rand}} = 3.2336 \pm 0.0009$), $C = 0.4516$ ($C_{\text{rand}} = 0.006122 \pm 0.000348$), hệ số **$\sigma = 69.88 \gg 1$**, **99.44%** cặp đỉnh kết nối trong $\le 6$ bước.<br>• Xếp hạng đa thuật toán (PageRank $d=0.75, 0.85, 0.90$, In-Degree, Betweenness, Closeness, Eigenvector, HITS) kèm ma trận tương quan Spearman; Top 5 PageRank: **Kim Xuân, Lương Thế Thành, Quang Tuấn, Hồng Ánh, Hứa Vĩ Văn**.<br>• Phát hiện cộng đồng **Louvain $Q = 0.5144$** vs **Greedy $Q = 0.4645$**; bóc tách phân tầng vỏ lõi $k$-Core với **$k_{\max} = 18$** (54 đỉnh lõi); xác định Top Inter-community Brokers bắc cầu qua 6–10 cộng đồng (dẫn đầu: **Kim Xuân, Hồng Ánh, Quang Tuấn, Thành Lộc**). | **Đạt trọn vẹn 1.5 / 1.5đ** |
 | **Phần 3: Ứng dụng Lắng nghe Mạng xã hội & GraphRAG** | **4.5đ** | • Lựa chọn mô hình SLM $\le 9$B (1.0đ)<br>• Biểu diễn KG & áp dụng GraphRAG (0.5đ)<br>• Xây dựng ứng dụng suy luận Multi-hop & trực quan hóa (3.0đ) | • Chọn mô hình ngôn ngữ nhỏ **`XHToken/Spark-X2.6-4B`** (~4.1B tham số $\le 9$B, Apache 2.0) với cơ chế suy luận `<think>` và hỗ trợ ngữ cảnh dài; đóng gói triển khai tự động qua **`google-colab-cli`** kết hợp Cloudflare Quick Tunnel và cơ chế Extractive Fallback 100% grounded khi chạy offline.<br>• Biểu diễn Đồ thị Tri thức song song với chỉ mục ngữ nghĩa TF-IDF; kiến trúc **GraphRAG Multi-hop** 4 bước: Nhận diện thực thể hạt giống $\to$ Mở rộng đồ thị con $k$-hop $\to$ Phân tích lan tỏa tin tức & Social Buzz Impact $\to$ Tổng hợp suy luận có trích dẫn.<br>• Sản phẩm Web App **`CinemaPulse VN`** hoàn chỉnh gồm **5 phân hệ** (Lắng nghe mạng xã hội, GraphRAG Multi-hop, Khám phá đường đi & lan tỏa 2-hop, SNA & Thế giới nhỏ, Đánh giá chất lượng & Colab SLM) với bộ vẽ mạng trực quan SVG tương tác, kiểm chứng **0 lỗi runtime** trên Chromium Playwright. | **Đạt trọn vẹn 4.5 / 4.5đ** |
-| **Phần 4: Slide, Trình bày, Báo cáo & Trả lời Q&A** | **2.0đ** | • Slide trình bày đẹp, phân tích rõ ràng (0.5đ)<br>• Báo cáo rõ ràng, đẹp, đầy đủ (0.5đ)<br>• Kịch bản trình bày tốt & Trả lời câu hỏi (1.0đ) | • Slide PowerPoint 16:9 & PDF thiết kế phong cách học thuật UET sáng sạch gồm **20 slide** trực quan, bảng `booktabs`, không tràn chữ: [`reports/SLIDE_CUOI_KY_SNA_NHOM10.pptx`](./reports/SLIDE_CUOI_KY_SNA_NHOM10.pptx) ([PDF](./reports/SLIDE_CUOI_KY_SNA_NHOM10.pdf)).<br>• Báo cáo học thuật LaTeX chuẩn UET **19 trang**, biên dịch Tectonic 0 cảnh báo, 0 lỗi tràn lề: [`reports/BAO_CAO_CUOI_KY_SNA.pdf`](./reports/BAO_CAO_CUOI_KY_SNA.pdf).<br>• Kịch bản thuyết trình phân vai 12 phút chi tiết theo từng slide và bộ 15 câu hỏi Q&A phản biện chuyên sâu: [`reports/HUONG_DAN_THUYET_TRINH_VA_QA.md`](./reports/HUONG_DAN_THUYET_TRINH_VA_QA.md). | **Đạt trọn vẹn 2.0 / 2.0đ** |
+| **Phần 4: Slide, Trình bày, Báo cáo & Trả lời Q&A** | **2.0đ** | • Slide trình bày đẹp, phân tích rõ ràng (0.5đ)<br>• Báo cáo rõ ràng, đẹp, đầy đủ chuẩn arXiv (0.5đ)<br>• 20p trình bày + 5p demo + 5p Q&A (1.0đ) | • Slide PowerPoint 16:9 & PDF thiết kế phong cách học thuật UET sáng sạch gồm **21 slide** (có bảng phân công đóng góp 50%/50%), bảng `booktabs`: [`reports/SLIDE_CUOI_KY_SNA_NHOM10.pptx`](./reports/SLIDE_CUOI_KY_SNA_NHOM10.pptx) ([PDF](./reports/SLIDE_CUOI_KY_SNA_NHOM10.pdf)).<br>• Báo cáo chuẩn **arXiv Preprint** 15 trang ([`BAO_CAO_CUOI_KY_ARXIV.pdf`](./reports/BAO_CAO_CUOI_KY_ARXIV.pdf) + [`arxiv_submission.zip`](./reports/arxiv_submission.zip)) và bản UET 19 trang ([`BAO_CAO_CUOI_KY_SNA.pdf`](./reports/BAO_CAO_CUOI_KY_SNA.pdf)).<br>• Kịch bản thuyết trình 20p + 5p demo + 5p Q&A: [`reports/HUONG_DAN_THUYET_TRINH_VA_QA.md`](./reports/HUONG_DAN_THUYET_TRINH_VA_QA.md). | **Đạt trọn vẹn 2.0 / 2.0đ** |
 | **Tổng cộng** | **10.0đ** | **Toàn bộ 4 trụ cột** | **Đáp ứng vượt mức tất cả các yêu cầu kỹ thuật, thực nghiệm và sản phẩm** | **10.0 / 10.0** |
 
 ---
@@ -191,8 +191,9 @@ vietnam-cinema-graph-nlp/
 │   ├── web_app.py                         # FastAPI Web Backend (11 API endpoints)
 │   ├── export_final_figures.py            # Xuất 6 biểu đồ phân tích chuẩn vector PDF & PNG
 │   ├── capture_webapp_screenshots.py      # Chụp ảnh màn hình Web App tự động qua Playwright
-│   ├── generate_final_latex_report.py     # Sinh mã nguồn LaTeX báo cáo cuối kỳ
-│   └── generate_final_slides.py           # Sinh bộ slide 20 trang chuẩn UET (PPTX + PDF)
+│   ├── generate_final_latex_report.py     # Sinh mã nguồn LaTeX báo cáo UET cuối kỳ
+│   ├── generate_arxiv_report.py           # Sinh báo cáo chuẩn arXiv Preprint + arxiv_submission.zip
+│   └── generate_final_slides.py           # Sinh bộ slide 21 trang chuẩn UET (PPTX + PDF)
 │
 ├── web/                                   # Giao diện Web SPA CinemaPulse VN
 │   ├── index.html                         # Giao diện 5 phân hệ chuẩn Semantic HTML
@@ -200,11 +201,14 @@ vietnam-cinema-graph-nlp/
 │   └── app.js                             # Xử lý logic, gọi API & bộ vẽ đồ thị tương tác SVG
 │
 ├── reports/                               # Báo cáo học thuật & ấn phẩm thuyết trình
-│   ├── BAO_CAO_CUOI_KY_SNA.pdf            # BÁO CÁO CUỐI KỲ PDF HOÀN CHỈNH 19 TRANG (Chuẩn UET)
-│   ├── BAO_CAO_CUOI_KY_SNA.tex            # Mã nguồn LaTeX của báo cáo cuối kỳ
-│   ├── SLIDE_CUOI_KY_SNA_NHOM10.pptx      # BỘ SLIDE THUYẾT TRÌNH 20 SLIDE 16:9 (PowerPoint)
-│   ├── SLIDE_CUOI_KY_SNA_NHOM10.pdf       # BẢN PDF ĐỐI CHIẾU 20 SLIDE CHUẨN UET
-│   ├── HUONG_DAN_THUYET_TRINH_VA_QA.md    # Kịch bản thuyết trình 12 phút & 15 câu hỏi Q&A
+│   ├── BAO_CAO_CUOI_KY_ARXIV.pdf          # BÁO CÁO CHUẨN arXiv PREPRINT (15 TRANG)
+│   ├── BAO_CAO_CUOI_KY_ARXIV.tex          # Mã nguồn LaTeX chuẩn arXiv
+│   ├── arxiv_submission.zip               # Gói .tex + figures/ sẵn sàng nộp lên arXiv.org
+│   ├── BAO_CAO_CUOI_KY_SNA.pdf            # BÁO CÁO CUỐI KỲ PDF 19 TRANG (Chuẩn UET)
+│   ├── BAO_CAO_CUOI_KY_SNA.tex            # Mã nguồn LaTeX bản UET
+│   ├── SLIDE_CUOI_KY_SNA_NHOM10.pptx      # BỘ SLIDE THUYẾT TRÌNH 21 SLIDE 16:9 (PowerPoint)
+│   ├── SLIDE_CUOI_KY_SNA_NHOM10.pdf       # BẢN PDF ĐỐI CHIẾU 21 SLIDE CHUẨN UET
+│   ├── HUONG_DAN_THUYET_TRINH_VA_QA.md    # Kịch bản thuyết trình 20p + 5p demo + 5p Q&A
 │   ├── final_enrichment_metrics.json      # Bảng số liệu chi tiết NER, RE và làm giàu KG
 │   ├── final_quality_evaluation.json      # Bảng số liệu thẩm định chất lượng đồ thị
 │   ├── final_sna_results.json             # Bảng số liệu SNA, Small-World, Ranking & k-Core
@@ -300,8 +304,9 @@ cypher-shell -u neo4j -p <password> -f data/enriched/import_enriched_neo4j.cyphe
 
 ## 7. Các Ấn Phẩm Báo Cáo & Thuyết Trình
 
-- **Báo cáo học thuật Cuối kỳ (19 trang PDF):** [`reports/BAO_CAO_CUOI_KY_SNA.pdf`](./reports/BAO_CAO_CUOI_KY_SNA.pdf)
-- **Bộ Slide thuyết trình Cuối kỳ (20 slide 16:9):** [`reports/SLIDE_CUOI_KY_SNA_NHOM10.pptx`](./reports/SLIDE_CUOI_KY_SNA_NHOM10.pptx) và bản PDF [`reports/SLIDE_CUOI_KY_SNA_NHOM10.pdf`](./reports/SLIDE_CUOI_KY_SNA_NHOM10.pdf)
+- **Báo cáo chuẩn arXiv Preprint (15 trang PDF + gói nộp arXiv):** [`reports/BAO_CAO_CUOI_KY_ARXIV.pdf`](./reports/BAO_CAO_CUOI_KY_ARXIV.pdf) & [`reports/arxiv_submission.zip`](./reports/arxiv_submission.zip)
+- **Báo cáo học thuật bản UET (19 trang PDF):** [`reports/BAO_CAO_CUOI_KY_SNA.pdf`](./reports/BAO_CAO_CUOI_KY_SNA.pdf)
+- **Bộ Slide thuyết trình Cuối kỳ (21 slide 16:9):** [`reports/SLIDE_CUOI_KY_SNA_NHOM10.pptx`](./reports/SLIDE_CUOI_KY_SNA_NHOM10.pptx) và bản PDF [`reports/SLIDE_CUOI_KY_SNA_NHOM10.pdf`](./reports/SLIDE_CUOI_KY_SNA_NHOM10.pdf)
 - **Kịch bản thuyết trình 12 phút & Bộ câu hỏi phản biện Q&A:** [`reports/HUONG_DAN_THUYET_TRINH_VA_QA.md`](./reports/HUONG_DAN_THUYET_TRINH_VA_QA.md)
 - **Tài liệu tham khảo Giữa kỳ:** [`reports/BAO_CAO_BAI_TAP_LON_SNA.pdf`](./reports/BAO_CAO_BAI_TAP_LON_SNA.pdf) và [`reports/BAO_CAO_BAI_TAP_LON_SNA.md`](./reports/BAO_CAO_BAI_TAP_LON_SNA.md)
 
