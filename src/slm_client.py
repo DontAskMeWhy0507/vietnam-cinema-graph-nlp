@@ -70,15 +70,24 @@ class SparkSLMClient:
                 r = client.get(f"{self.api_base}/health")
                 if r.status_code == 200:
                     data = r.json()
+                    if isinstance(data, dict) and data.get("status") == "ok":
+                        return {
+                            "connected": True,
+                            "mode": "live_colab_spark",
+                            "api_base": self.api_base,
+                            "model": data.get("model", self.MODEL_ID),
+                            "params_billion": data.get("params_billion", self.PARAMS_BILLION),
+                            "gpu_name": data.get("gpu_name", "Colab GPU"),
+                            "backend": data.get("backend", "transformers"),
+                            "message": "Da ket noi truc tiep voi XHToken/Spark-X2.6-4B tren Google Colab!",
+                        }
                     return {
-                        "connected": True,
-                        "mode": "live_colab_spark",
+                        "connected": False,
+                        "mode": "graphrag_extractive_fallback",
                         "api_base": self.api_base,
-                        "model": data.get("model", self.MODEL_ID),
-                        "params_billion": data.get("params_billion", self.PARAMS_BILLION),
-                        "gpu_name": data.get("gpu_name", "Colab GPU"),
-                        "backend": data.get("backend", "transformers"),
-                        "message": "Da ket noi truc tiep voi XHToken/Spark-X2.6-4B tren Google Colab!",
+                        "model": self.MODEL_ID,
+                        "params_billion": self.PARAMS_BILLION,
+                        "message": f"Server Colab dang o trang thai '{data.get('status', 'unknown')}' (chua san sang).",
                     }
         except Exception as e:
             return {

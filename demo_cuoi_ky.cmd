@@ -11,75 +11,101 @@ set "no_proxy=127.0.0.1,localhost"
 set "PATH=%ROOT_DIR%\.venv\Scripts;%APPDATA%\uv\tools\google-colab-cli\Scripts;%USERPROFILE%\.local\bin;%PATH%"
 
 echo ================================================================================
-echo   NHOM 10 - UET VNU - DO AN CUOI KY PHAN TICH MANG XA HOI (SNA)
-echo   CinemaPulse VN: Social Listening + GraphRAG Multi-hop + SLM Spark-X2.6-4B
+echo   NHOM 10 - UET VNU - DEMO LIVE CINEMAPULSE VN (KET NOI TOAN BO TRUOC KHI MO WEB)
+echo   Do thi Tri thuc + GraphRAG Multi-hop + Live SLM XHToken/Spark-X2.6-4B
 echo ================================================================================
 echo.
 
-:: ---------------- 1. KIEM TRA & CHUAN BI MOI TRUONG .venv ----------------
+:: Tham so tuy chon cho dev/test:
+::   demo_cuoi_ky.cmd             -> Mac dinh: Kiem tra san sang -> Ket noi Colab SLM -> Xac minh -> Mo Web
+::   demo_cuoi_ky.cmd check       -> Kiem tra moi truong & du lieu co san
+::   demo_cuoi_ky.cmd test        -> Chay toan bo bo kiem thu pytest
+::   demo_cuoi_ky.cmd colab       -> Chi ket noi/bat Live SLM tren Google Colab
+::   demo_cuoi_ky.cmd web         -> Chay nhanh WebApp (khong tu goi Colab)
+::   demo_cuoi_ky.cmd rebuild     -> Thu cong: chay lai pipeline du lieu, bao cao PDF & slide
+set "MODE=%~1"
+if /I "%MODE%"=="test"    goto :mode_test
+if /I "%MODE%"=="check"   goto :mode_check
+if /I "%MODE%"=="colab"   goto :mode_colab
+if /I "%MODE%"=="web"     goto :mode_web_only
+if /I "%MODE%"=="rebuild" goto :mode_rebuild
+
+:: ============================================================================
+:: LUONG MAC DINH: KET NOI MOI THU TRUOC KHI MO WEB (KHONG MO/SINH SLIDE)
+:: ============================================================================
+echo [Buoc 1/4] Kiem tra moi truong ao .venv...
 call :ensure_venv
+if errorlevel 1 goto :venv_fail
+goto :venv_ok
+:venv_fail
+echo [LOI] Khong the chuan bi moi truong Python (.venv).
+pause
+exit /b 1
+:venv_ok
+
+echo.
+echo [Buoc 2/4] Kiem tra du lieu Do thi Tri thuc ^& mo hinh co san (khong sinh lai slide/bao cao)...
+call :verify_prebuilt_assets
 if errorlevel 1 (
-    echo [LOI] Khong the chuan bi moi truong Python. Vui long kiem tra lai Python 3.10-3.12!
-    if /I not "%~1"=="check" if /I not "%~1"=="test" pause
+    echo [LOI] Thieu du lieu da build san. Hay khoi phuc du lieu hoac chay: demo_cuoi_ky.cmd rebuild
+    pause
     exit /b 1
 )
 
-:: Ho tro tham so dong lenh nhanh:
-::   demo_cuoi_ky.cmd [demo | web | test | colab | rebuild | check]
-set "MODE=%~1"
-if /I "%MODE%"=="check"   goto :mode_check
-if /I "%MODE%"=="test"    goto :mode_test
-if /I "%MODE%"=="web"     goto :mode_web_only
-if /I "%MODE%"=="demo"    goto :mode_full_demo
-if /I "%MODE%"=="colab"   goto :mode_colab
-if /I "%MODE%"=="rebuild" goto :mode_rebuild
-
-:: ---------------- 2. MENU LUA CHON (TU DONG DEMO SAU 5 GIAY) ----------------
-echo Chon che do chay (Tu dong chon [1] Full Demo sau 5 giay...):
-echo   [1] Full Demo (Kiem tra du lieu + Mo Slide PDF + Chay Web App + Mo Trinh duyet)
-echo   [2] Chi chay Web App CinemaPulse VN + Mo Trinh duyet
-echo   [3] Chay toan bo 230 bai kiem thu tu dong (pytest tests -q)
-echo   [4] Bat SLM Spark-X2.6-4B tren Google Colab GPU (google-colab-cli)
-echo   [5] Tai chay toan bo Pipeline (RSS, NER/RE, SNA, Bao cao PDF, Slide)
 echo.
-choice /C 12345 /T 5 /D 1 /N /M "Nhap lua chon [1-5]: "
-set "PICK=%ERRORLEVEL%"
+echo [Buoc 3/4] Ket noi ^& xac minh Live SLM XHToken/Spark-X2.6-4B (Google Colab GPU)...
+set "ALLOW_NO_SLM=0"
+:colab_connect_loop
+"%VENV_PY%" "%ROOT_DIR%\colab\deploy_colab_cli.py" --ensure-live
+if not errorlevel 1 goto :slm_ready
 
-if "%PICK%"=="1" goto :mode_full_demo
-if "%PICK%"=="2" goto :mode_web_only
-if "%PICK%"=="3" goto :mode_test
-if "%PICK%"=="4" goto :mode_colab
-if "%PICK%"=="5" goto :mode_rebuild
-goto :mode_full_demo
-
-:: ============================================================================
-:mode_full_demo
-call :ensure_data
-if errorlevel 1 exit /b 1
 echo.
-if exist "%ROOT_DIR%\reports\SLIDE_CUOI_KY_SNA_NHOM10.pdf" (
-    echo [Demo] Dang mo Slide thuyet trinh PDF...
-    start "" "%ROOT_DIR%\reports\SLIDE_CUOI_KY_SNA_NHOM10.pdf"
-)
+echo [!] Chua ket noi duoc ban hoan chinh Colab SLM Spark-X2.6-4B.
+echo     Ban co the bat thu cong file: %ROOT_DIR%\colab\Spark_X2_6_4B_Colab_Server.ipynb
+echo     Chon cach xu ly (KHONG tu dong bo qua khi chua co xac nhan):
+echo       [1] Dan URL https://....trycloudflare.com tu Colab Notebook de kiem tra lai
+echo       [2] Toi dong y mo WebApp tam khi chua co Live SLM (tren Web van chan Fallback)
+echo       [3] Thoat
+choice /C 123 /N /M "Nhap lua chon [1-3]: "
+set "ERR_PICK=%ERRORLEVEL%"
+
+if "%ERR_PICK%"=="1" goto :prompt_manual_url
+if "%ERR_PICK%"=="2" goto :confirm_no_slm
+echo [Thoat] Da huy mo Web theo yeu cau.
+exit /b 1
+
+:confirm_no_slm
+echo [Xac nhan] Nguoi dung da dong y mo WebApp o che do chua ket noi Live SLM.
+set "ALLOW_NO_SLM=1"
 goto :start_webapp
 
-:: ============================================================================
-:mode_web_only
-call :ensure_data
-if errorlevel 1 exit /b 1
+:prompt_manual_url
+set "MANUAL_URL="
+set /p "MANUAL_URL=Dan URL Colab (vi du https://xxx.trycloudflare.com): "
+if not defined MANUAL_URL goto :colab_connect_loop
+"%VENV_PY%" "%ROOT_DIR%\colab\deploy_colab_cli.py" --verify-url "!MANUAL_URL!"
+if not errorlevel 1 goto :slm_ready
+goto :colab_connect_loop
+
+:slm_ready
+echo [OK] Live Colab SLM da san sang va duoc luu cau hinh tu dong cho WebApp.
+
+echo.
+echo [Buoc 4/4] Khoi dong may chu WebApp CinemaPulse VN ^& xac minh tat ca API truoc khi mo trinh duyet...
 goto :start_webapp
 
 :: ============================================================================
 :mode_check
-call :ensure_data
-if errorlevel 1 exit /b 1
+call :ensure_venv || exit /b 1
+call :verify_prebuilt_assets || exit /b 1
 "%VENV_PY%" -c "import fastapi, uvicorn, sklearn, joblib, pymupdf, pptx, networkx, community; print('[OK] Tat ca thu vien cot loi da san sang trong .venv')"
 if errorlevel 1 exit /b 1
-echo [OK] Moi thu da san sang de Demo!
+echo [OK] Moi thu da san sang de chay Demo!
 exit /b 0
 
 :: ============================================================================
 :mode_test
+call :ensure_venv || exit /b 1
 echo.
 echo [Test] Dang chay toan bo bo kiem thu (pytest tests -q)...
 "%VENV_PY%" -m pytest tests -q
@@ -87,36 +113,31 @@ set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" goto :test_failed
 echo.
 echo [OK] Toan bo kiem thu da PASS 100%%!
-if /I not "%~1"=="test" pause
 exit /b 0
 
 :test_failed
 echo.
 echo [LOI] Co test bi that bai (ma loi %RC%).
-if /I not "%~1"=="test" pause
 exit /b %RC%
 
 :: ============================================================================
 :mode_colab
-echo.
-echo [Colab SLM] Kiem tra cong cu google-colab-cli...
-where colab >nul 2>&1
-if errorlevel 1 (
-    echo [!] Chua tim thay lenh 'colab' tren PATH.
-    echo     Ban co the mo truc tiep Notebook 1-click tren trinh duyet:
-    echo     %ROOT_DIR%\colab\Spark_X2_6_4B_Colab_Server.ipynb
-    pause
-    exit /b 1
-)
-echo [1] Kiem tra dang nhap Google Colab...
-colab login
-echo [2] Khoi tao may chu XHToken/Spark-X2.6-4B (4.1B) tren T4 GPU...
-"%VENV_PY%" "%ROOT_DIR%\colab\deploy_colab_cli.py"
-pause
-exit /b %ERRORLEVEL%
+call :ensure_venv || exit /b 1
+"%VENV_PY%" "%ROOT_DIR%\colab\deploy_colab_cli.py" --ensure-live
+set "RC=%ERRORLEVEL%"
+if not "%~2"=="nopause" if not "%CINEMAPULSE_NO_BROWSER%"=="1" pause
+exit /b %RC%
+
+:: ============================================================================
+:mode_web_only
+call :ensure_venv || exit /b 1
+call :verify_prebuilt_assets || exit /b 1
+set "ALLOW_NO_SLM=1"
+goto :start_webapp
 
 :: ============================================================================
 :mode_rebuild
+call :ensure_venv || exit /b 1
 echo.
 echo [Pipeline] Dang chay lai toan bo quy trinh Cuoi ky SNA...
 echo  1/7 Thu thap bao chi RSS ^& phan tich cam xuc...
@@ -135,7 +156,7 @@ echo  6/7 Xuat bieu do vector ^& bien dich Bao cao LaTeX PDF...
 if exist "%ROOT_DIR%\tools\tectonic\tectonic.exe" (
     "%ROOT_DIR%\tools\tectonic\tectonic.exe" -X compile "%ROOT_DIR%\reports\BAO_CAO_CUOI_KY_SNA.tex" --outdir "%ROOT_DIR%\reports" --reruns 2 || goto :pipe_fail
 )
-echo  7/7 Sinh Slide 20 trang PPTX + PDF...
+echo  7/7 Sinh Slide 21 trang PPTX + PDF...
 "%VENV_PY%" "%ROOT_DIR%\src\generate_final_slides.py" || goto :pipe_fail
 echo.
 echo [OK] Hoan tat toan bo Pipeline!
@@ -155,30 +176,29 @@ if exist "%TEMP%\cinemapulse_port.tmp" (
     set /p PORT=<"%TEMP%\cinemapulse_port.tmp"
     del /q "%TEMP%\cinemapulse_port.tmp" >nul 2>&1
 )
-echo.
+
 echo [WebApp] Dang khoi dong may chu CinemaPulse VN tai http://127.0.0.1:%PORT% ...
-if not defined SPARK_API_BASE goto :no_colab_url
-echo [SLM] Da phat hien SPARK_API_BASE=%SPARK_API_BASE%
+if "%ALLOW_NO_SLM%"=="1" goto :banner_no_slm
+echo [SLM] Da xac minh Live Colab SLM Spark-X2.6-4B ket noi thanh cong!
 goto :after_slm_banner
-
-:no_colab_url
-echo [SLM] Chua bat Colab Tunnel: he thong YEU CAU ket noi ban hoan chinh Spark-X2.6-4B (KHONG tu dong Fallback khi chua xac nhan).
-echo       (Hay bat Colab Notebook Spark_X2_6_4B_Colab_Server.ipynb roi dan URL vao Tab 5 Web UI; chi chay Fallback khi ban bam dong y)
-
+:banner_no_slm
+echo [SLM] Che do tam chua co Colab Live SLM (da co xac nhan; he thong van chan Fallback khi chua bam dong y).
 :after_slm_banner
-echo [Tip] Trinh duyet se TU DONG MO ngay khi may chu san sang. Nhan Ctrl+C de tat server.
+echo [Tip] Trinh duyet chi mo SAU KHI API he thong tra loi 200 OK. Nhan Ctrl+C de tat server.
 echo.
 
-:: Cho may chu tra loi 200 OK (bo qua proxy he thong) roi tu dong mo trinh duyet
-if not "%CINEMAPULSE_NO_BROWSER%"=="1" start "" /B powershell -NoProfile -Command "$u='http://127.0.0.1:%PORT%'; $wc=New-Object System.Net.WebClient; $wc.Proxy=$null; for($i=0;$i -lt 70;$i++){try{$null=$wc.DownloadString($u+'/api/overview'); Start-Process $u; break}catch{Start-Sleep -Milliseconds 500}}"
+:: Cho may chu xac nhan /api/overview (va /api/slm/status neu che do day du) roi moi mo trinh duyet
+if "%CINEMAPULSE_NO_BROWSER%"=="1" goto :run_uvicorn
+start "" /B powershell -NoProfile -Command "$u='http://127.0.0.1:%PORT%'; $allowNoSlm='%ALLOW_NO_SLM%'; $wc=New-Object System.Net.WebClient; $wc.Proxy=$null; for($i=0;$i -lt 90;$i++){try{$ov=$wc.DownloadString($u+'/api/overview'); $st=$wc.DownloadString($u+'/api/slm/status'); if(($allowNoSlm -eq '1') -or ($st -match '\"connected\"\s*:\s*true')){Start-Process $u; break}}catch{}; Start-Sleep -Milliseconds 500}"
 
+:run_uvicorn
 "%VENV_PY%" -m uvicorn web_app:app --app-dir "%ROOT_DIR%\src" --host 127.0.0.1 --port %PORT%
 exit /b %ERRORLEVEL%
 
 :: ============================================================================
 :ensure_venv
 if exist "%VENV_PY%" (
-    "%VENV_PY%" -c "import fastapi, uvicorn, sklearn, pymupdf, pptx" >nul 2>&1
+    "%VENV_PY%" -c "import fastapi, uvicorn, sklearn, pymupdf, pptx, httpx" >nul 2>&1
     if not errorlevel 1 (
         echo [OK] Moi truong ao .venv san sang: %VENV_PY%
         exit /b 0
@@ -222,22 +242,23 @@ if not errorlevel 1 set "BASE_PY=%~1"
 exit /b 0
 
 :: ============================================================================
-:ensure_data
-set "NEED_DATA=0"
-if not exist "%ROOT_DIR%\data\enriched\vietnam_cinema_news.json" set "NEED_DATA=1"
-if not exist "%ROOT_DIR%\data\enriched\enriched_nodes.csv" set "NEED_DATA=1"
-if not exist "%ROOT_DIR%\data\enriched\enriched_edges.csv" set "NEED_DATA=1"
-if not exist "%ROOT_DIR%\reports\final_sna_results.json" set "NEED_DATA=1"
-
-if "%NEED_DATA%"=="0" (
-    echo [OK] Du lieu Do thi Tri thuc lam giau ^& ket qua SNA da san sang.
-    exit /b 0
+:verify_prebuilt_assets
+set "MISSING_ASSET=0"
+for %%F in (
+    "data\enriched\vietnam_cinema_news.json"
+    "data\enriched\enriched_nodes.csv"
+    "data\enriched\enriched_edges.csv"
+    "data\enriched\knowledge_graph_triples.jsonl"
+    "reports\final_sna_results.json"
+    "reports\final_quality_evaluation.json"
+    "data\enriched\ner_model.joblib"
+    "data\enriched\re_model.joblib"
+) do (
+    if not exist "%ROOT_DIR%\%%~F" (
+        echo [THIEU] %%~F
+        set "MISSING_ASSET=1"
+    )
 )
-
-echo [Setup] Phat hien thieu du lieu da xu ly: tu dong chay pipeline...
-"%VENV_PY%" "%ROOT_DIR%\src\final_news_collector.py" || exit /b 1
-"%VENV_PY%" "%ROOT_DIR%\src\final_ner_model.py" || exit /b 1
-"%VENV_PY%" "%ROOT_DIR%\src\final_re_model.py" || exit /b 1
-"%VENV_PY%" "%ROOT_DIR%\src\final_quality_eval.py" || exit /b 1
-"%VENV_PY%" "%ROOT_DIR%\src\final_sna_analysis.py" || exit /b 1
+if "%MISSING_ASSET%"=="1" exit /b 1
+echo [OK] Du lieu Do thi Tri thuc, mo hinh NER/RE ^& ket qua SNA da co san (khong can generate lai).
 exit /b 0

@@ -156,13 +156,14 @@ Hệ thống kết hợp chặt chẽ 4 tầng kiến trúc từ thu thập dữ
 ```
 vietnam-cinema-graph-nlp/
 ├── README.md                              # Tài liệu tổng quan toàn diện của dự án
-├── demo_cuoi_ky.cmd                       # Script 1-click tu dong kiem tra .venv, mo Slide & Web Demo
+├── demo_cuoi_ky.cmd                       # Script 1-click tu dong kiem tra .venv, ket noi Colab SLM & mo Web Demo
 ├── requirements.txt                       # Danh sách thư viện Python phụ thuộc đầy đủ
 ├── PROJECT.md                             # Kế hoạch và lộ trình phát triển hệ thống
 │
 ├── colab/                                 # Hạ tầng triển khai SLM Spark-X2.6-4B trên Colab
 │   ├── spark_x26_server.py                # Máy chủ FastAPI OpenAI API & Cloudflare Tunnel
-│   ├── deploy_colab_cli.py                # Script điều phối Google Colab tự động qua CLI
+│   ├── remote_bootstrap.py                # Script khởi chạy nền an toàn trên Colab VM
+│   ├── deploy_colab_cli.py                # Script kết nối/điều phối Google Colab tự động qua CLI
 │   ├── run_colab_cli.sh                   # Script bash khởi chạy trên môi trường Linux/macOS
 │   └── Spark_X2_6_4B_Colab_Server.ipynb   # Notebook Colab 1-click dự phòng trên trình duyệt
 │
@@ -241,7 +242,7 @@ vietnam-cinema-graph-nlp/
 ## 6. Hướng Dẫn Cài Đặt & Chạy Hệ Thống (Quick Start)
 
 ### Chạy Demo Tự động 1-Click trên Windows
-Nháy đúp trực tiếp tệp [`demo_cuoi_ky.cmd`](./demo_cuoi_ky.cmd) (hoặc chạy `.\demo_cuoi_ky.cmd` trong PowerShell) để hệ thống **tự kiểm tra `.venv`, kiểm tra dữ liệu, mở Slide PDF và tự động khởi chạy Web App *CinemaPulse VN* kèm trình duyệt** (hoặc chọn chạy test / Colab / rebuild pipeline).
+Nháy đúp trực tiếp tệp [`demo_cuoi_ky.cmd`](./demo_cuoi_ky.cmd) (hoặc chạy `.\demo_cuoi_ky.cmd` trong PowerShell) để hệ thống **kiểm tra `.venv` & dữ liệu có sẵn (không generate lại slide/báo cáo), tự động kết nối Live SLM `Spark-X2.6-4B` trên Colab GPU và chỉ mở Web App *CinemaPulse VN* sau khi mọi API đã sẵn sàng**. Có thể dùng tham số `check`, `test`, `colab`, `web`, hoặc `rebuild` khi cần.
 
 ### 6.1. Cài đặt môi trường ảo cục bộ (`.venv`)
 Yêu cầu: Python 3.10, 3.11 hoặc 3.12 (khuyến nghị tạo `.venv` trong thư mục dự án để tránh xung đột Windows App Alias).

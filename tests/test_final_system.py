@@ -384,6 +384,7 @@ def test_webapp_sna_eval_and_slm_config(web_client: TestClient):
 def test_colab_and_web_assets_exist():
     required = [
         os.path.join(COLAB_DIR, "spark_x26_server.py"),
+        os.path.join(COLAB_DIR, "remote_bootstrap.py"),
         os.path.join(COLAB_DIR, "deploy_colab_cli.py"),
         os.path.join(COLAB_DIR, "run_colab_cli.sh"),
         os.path.join(COLAB_DIR, "Spark_X2_6_4B_Colab_Server.ipynb"),
@@ -443,3 +444,42 @@ def test_final_pdf_and_slides_quality():
         if b[0] < 35 or b[2] > page.rect.width - 35
     ]
     assert len(arxiv_margin_viols) == 0, f"arXiv PDF margin violations: {arxiv_margin_viols[:5]}"
+
+
+def test_colab_deployer_and_health_status_guard(monkeypatch):
+    import sys
+
+    if COLAB_DIR not in sys.path:
+        sys.path.insert(0, COLAB_DIR)
+    import deploy_colab_cli
+    from slm_client import SparkSLMClient
+
+    # Rejects server whose /health still says status=loading
+    class _FakeResp:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"status": "loading", "model": "XHToken/Spark-X2.6-4B"}
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url):
+            return _FakeResp()
+
+    monkeypatch.setattr("httpx.Client", _FakeClient)
+    ok, st = deploy_colab_cli.check_live_slm(url=None)
+    assert ok is False
+    # Explicitly test with mock explicit base URL
+    client = SparkSLMClient(api_base="https://fake-loading.trycloudflare.com")
+    hst = client.health_check()
+    assert hst["connected"] is False
+    assert "loading" in hst["message"]
