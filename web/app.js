@@ -122,84 +122,211 @@ function initTabs() {
 function renderInteractiveGraph(containerId, subgraph, onNodeClick) {
   const wrap = document.getElementById(containerId);
   if (!wrap) return;
-  const nodes = (subgraph && subgraph.nodes) || [];
-  const edges = (subgraph && subgraph.edges) || [];
-  if (!nodes.length) {
+  const rawNodes = (subgraph && subgraph.nodes) || [];
+  const rawEdges = (subgraph && subgraph.edges) || [];
+  if (!rawNodes.length) {
     wrap.innerHTML = `<div style="padding:2rem;text-align:center;color:var(--muted);">Chưa có đồ thị con để hiển thị.</div>`;
     return;
   }
 
-  const W = wrap.clientWidth || 620;
-  const H = wrap.clientHeight || 400;
+  // Không gian tọa độ chuẩn rộng rãi (tránh bị co nhỏ khi tab đang hidden)
+  const W = 860;
+  const H = 520;
   const cx = W / 2;
   const cy = H / 2;
 
-  // Bố cục tập trung: hạt giống ở giữa, 1-hop vòng trong, 2-hop/News vòng ngoài + đẩy nhẹ tránh đè
+  const nodes = rawNodes.map((n) => {
+    const isNews = n.label === "NewsArticle";
+    const shortName = isNews
+      ? "📰 " + (n.name.length > 16 ? n.name.slice(0, 15) + "…" : n.name)
+      : n.name.length > 21
+        ? n.name.slice(0, 19) + "…"
+        : n.name;
+    const r = n.is_seed ? 15 : isNews ? 8.5 : 10 + Math.min(5, Math.floor((n.in_degree || 0) / 30));
+    const hw = Math.min(82, Math.max(44, shortName.length * 3.55 + 12));
+    return { ...n, isNews, shortName, r, hw, hh: 24 };
+  });
+
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
   const seeds = nodes.filter((n) => n.is_seed);
-  const hop1 = nodes.filter((n) => !n.is_seed && n.hop <= 1 && n.label !== "NewsArticle");
-  const outer = nodes.filter((n) => !n.is_seed && (n.hop >= 2 || n.label === "NewsArticle"));
+  const pathEdges = rawEdges.filter((e) => e.is_path_edge);
+  const isLinearPath = seeds.length === 0 && pathEdges.length > 0 && nodes.length <= 8;
 
   const pos = {};
-  seeds.forEach((n, i) => {
-    if (seeds.length === 1) {
-      pos[n.id] = { x: cx, y: cy };
-    } else {
-      const ang = (2 * Math.PI * i) / seeds.length;
-      pos[n.id] = { x: cx + Math.cos(ang) * 72, y: cy + Math.sin(ang) * 48 };
-    }
-  });
-  hop1.forEach((n, i) => {
-    const ang = (2 * Math.PI * i) / Math.max(1, hop1.length) - Math.PI / 6;
-    const rx = Math.min(W * 0.29, 155);
-    const ry = Math.min(H * 0.30, 118);
-    pos[n.id] = { x: cx + Math.cos(ang) * rx, y: cy + Math.sin(ang) * ry };
-  });
-  outer.forEach((n, i) => {
-    const ang = (2 * Math.PI * i) / Math.max(1, outer.length) + 0.22;
-    const rx = Math.min(W * 0.43, 250);
-    const ry = Math.min(H * 0.42, 165);
-    pos[n.id] = { x: cx + Math.cos(ang) * rx, y: cy + Math.sin(ang) * ry };
-  });
+  if (isLinearPath) {
+    const ordered = [];
+    const seen = new Set();
+    pathEdges.forEach((e) => {
+      if (!seen.has(e.source) && nodeMap.has(e.source)) { ordered.push(nodeMap.get(e.source)); seen.add(e.source); }
+      if (!seen.has(e.target) && nodeMap.has(e.target)) { ordered.push(nodeMap.get(e.target)); seen.add(e.target); }
+    });
+    nodes.forEach((n) => { if (!seen.has(n.id)) ordered.push(n); });
+    const stepX = (W - 200) / Math.max(1, ordered.length - 1);
+    ordered.forEach((n, idx) => {
+      const waveY = ordered.length <= 2 ? 0 : (idx % 2 === 0 ? -36 : 36);
+      pos[n.id] = {
+        x: ordered.length === 1 ? cx : 100 + idx * stepX,
+        y: cy + waveY,
+      };
+    });
+  } else {
+    // Phân tầng theo hop + xen kẽ bán kính tránh đè chữ ngang
+    const hop1 = nodes.filter((n) => !n.is_seed && n.hop <= 1 && !n.isNews);
+    const outer = nodes.filter((n) => !n.is_seed && (n.hop >= 2 || n.isNews));
 
-  // 26 vòng đẩy cơ học nhẹ giữ các nhãn cách đều tự nhiên
-  const allIds = nodes.map((n) => n.id);
-  for (let step = 0; step < 26; step++) {
-    for (let i = 0; i < allIds.length; i++) {
-      for (let j = i + 1; j < allIds.length; j++) {
-        const u = pos[allIds[i]], v = pos[allIds[j]];
-        const dx = u.x - v.x, dy = u.y - v.y;
-        const d2 = dx * dx + dy * dy + 0.01;
-        if (d2 < 4600) {
-          const push = (68 - Math.sqrt(d2)) * 0.18;
-          const dist = Math.sqrt(d2);
-          u.x = Math.max(48, Math.min(W - 48, u.x + (dx / dist) * push));
-          u.y = Math.max(30, Math.min(H - 30, u.y + (dy / dist) * push));
-          v.x = Math.max(48, Math.min(W - 48, v.x - (dx / dist) * push));
-          v.y = Math.max(30, Math.min(H - 30, v.y - (dy / dist) * push));
+    seeds.forEach((n, i) => {
+      if (seeds.length === 1) {
+        pos[n.id] = { x: cx, y: cy };
+      } else {
+        const ang = (2 * Math.PI * i) / seeds.length;
+        const rx = seeds.length === 2 ? 132 : 108;
+        const ry = seeds.length === 2 ? 0 : 72;
+        pos[n.id] = { x: cx + Math.cos(ang) * rx, y: cy + Math.sin(ang) * ry };
+      }
+    });
+
+    hop1.forEach((n, i) => {
+      const ang = (2 * Math.PI * i) / Math.max(1, hop1.length) - Math.PI / 4;
+      const stag = i % 2 === 0 ? 1.08 : 0.88;
+      const rx = 225 * stag;
+      const ry = 148 * stag;
+      pos[n.id] = { x: cx + Math.cos(ang) * rx, y: cy + Math.sin(ang) * ry };
+    });
+
+    // Sắp xếp vòng ngoài theo góc trung bình các nút đã nối để hạn chế cắt chéo cạnh
+    outer.forEach((n, i) => {
+      const nbrAngles = [];
+      rawEdges.forEach((e) => {
+        const other = e.source === n.id ? pos[e.target] : e.target === n.id ? pos[e.source] : null;
+        if (other) nbrAngles.push(Math.atan2(other.y - cy, other.x - cx));
+      });
+      const baseAng = nbrAngles.length
+        ? nbrAngles.reduce((s, a) => s + a, 0) / nbrAngles.length + (i % 3 - 1) * 0.24
+        : (2 * Math.PI * i) / Math.max(1, outer.length) + 0.3;
+      const stag = i % 2 === 0 ? 1.03 : 0.92;
+      pos[n.id] = { x: cx + Math.cos(baseAng) * 355 * stag, y: cy + Math.sin(baseAng) * 210 * stag };
+    });
+  }
+
+  // Giải va chạm hộp nhãn hình chữ nhật (AABB) + chống dính nút (140 vòng)
+  for (let step = 0; step < 140; step++) {
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const ni = nodes[i], nj = nodes[j];
+        const u = pos[ni.id], v = pos[nj.id];
+        let dx = u.x - v.x;
+        let dy = u.y - v.y;
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+          dx = (i % 2 === 0 ? 1 : -1) * 2;
+          dy = (j % 2 === 0 ? 1 : -1) * 2;
+        }
+        const reqX = ni.hw + nj.hw + 14;
+        const reqY = ni.hh + nj.hh + 10;
+        const ovX = reqX - Math.abs(dx);
+        const ovY = reqY - Math.abs(dy);
+        if (ovX > 0 && ovY > 0) {
+          const wi = ni.is_seed ? 0.28 : 0.52;
+          const wj = nj.is_seed ? 0.28 : 0.52;
+          const norm = wi + wj;
+          const f = 0.42;
+          if (ovX / reqX < ovY / reqY) {
+            const sx = (dx >= 0 ? 1 : -1) * ovX * f;
+            u.x += (sx * wi) / norm;
+            v.x -= (sx * wj) / norm;
+          } else {
+            const sy = (dy >= 0 ? 1 : -1) * ovY * f;
+            u.y += (sy * wi) / norm;
+            v.y -= (sy * wj) / norm;
+          }
         }
       }
     }
+    // Kẹp tất cả nút & nhãn lọt hẳn bên trong khung SVG
+    nodes.forEach((n) => {
+      const p = pos[n.id];
+      const padX = Math.max(58, n.hw + 10);
+      p.x = Math.max(padX, Math.min(W - padX, p.x));
+      p.y = Math.max(28, Math.min(H - 34, p.y));
+    });
   }
 
+  // Lọc gọn cạnh nền trùng chiều (giữ toàn bộ cạnh path + cạnh nối seed, giảm mạng nhện giữa nút ngoài)
+  const seedSet = new Set(seeds.map((s) => s.id));
+  const seenUndirected = new Set();
+  const displayEdges = [];
+  rawEdges.forEach((e) => {
+    if (!pos[e.source] || !pos[e.target] || e.source === e.target) return;
+    if (e.is_path_edge) {
+      displayEdges.push(e);
+      return;
+    }
+    const pairKey = [e.source, e.target].sort().join("|") + "|" + e.rel_type;
+    if (seenUndirected.has(pairKey)) return;
+    seenUndirected.add(pairKey);
+    const touchesSeed = seedSet.has(e.source) || seedSet.has(e.target);
+    if (touchesSeed || displayEdges.length < 28) {
+      displayEdges.push(e);
+    }
+  });
+
+  const defsSvg = `
+    <defs>
+      <marker id="${containerId}-arrow-norm" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748b" fill-opacity="0.72" />
+      </marker>
+      <marker id="${containerId}-arrow-path" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 0 1 L 9 5 L 0 9 z" fill="#f97316" />
+      </marker>
+      <filter id="${containerId}-glow" x="-30%" y="-30%" width="160%" height="160%">
+        <feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-color="#000000" flood-opacity="0.28"/>
+      </filter>
+    </defs>`;
+
   const seenPathLabels = new Set();
-  const edgeSvg = edges
-    .map((e) => {
+  const edgeSvg = displayEdges
+    .map((e, idx) => {
       const a = pos[e.source], b = pos[e.target];
-      if (!a || !b) return "";
+      const na = nodeMap.get(e.source), nb = nodeMap.get(e.target);
       const isPath = Boolean(e.is_path_edge);
+      const touchesSeed = seedSet.has(e.source) || seedSet.has(e.target);
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const ux = dx / dist, uy = dy / dist;
+
+      // Rút ngắn 2 đầu đường nối đúng mép hình tròn để mũi tên không đâm xuyên tâm nút
+      const sx = a.x + ux * (na.r + 2);
+      const sy = a.y + uy * (na.r + 2);
+      const tx = b.x - ux * (nb.r + 5);
+      const ty = b.y - uy * (nb.r + 5);
+
+      // Cong nhẹ tránh đè cạnh song song
+      const curveMag = isPath ? (idx % 2 === 0 ? -24 : 24) : (touchesSeed ? (idx % 2 === 0 ? 14 : -14) : 10);
+      const qx = (sx + tx) / 2 - uy * curveMag;
+      const qy = (sy + ty) / 2 + ux * curveMag;
+      const midX = 0.25 * sx + 0.5 * qx + 0.25 * tx;
+      const midY = 0.25 * sy + 0.5 * qy + 0.25 * ty;
+
       const stroke = isPath ? "#f97316" : e.rel_type === "MENTIONED_IN" ? "#fb7185" : "#64748b";
-      const op = isPath ? "0.95" : "0.42";
-      const sw = isPath ? "2.4" : "1.0";
-      const dash = isPath ? 'stroke-dasharray="5,3"' : "";
-      const mx = (a.x + b.x) / 2;
-      const my = (a.y + b.y) / 2;
+      const op = isPath ? "0.96" : touchesSeed ? "0.52" : "0.24";
+      const sw = isPath ? "2.8" : touchesSeed ? "1.35" : "0.95";
+      const dash = isPath ? 'stroke-dasharray="7,4"' : "";
+      const marker = isPath ? `marker-end="url(#${containerId}-arrow-path)"` : (touchesSeed ? `marker-end="url(#${containerId}-arrow-norm)"` : "");
+
       const pairKey = [e.source, e.target].sort().join("|");
       let lbl = "";
       if (isPath && !seenPathLabels.has(pairKey)) {
         seenPathLabels.add(pairKey);
-        lbl = `<text x="${mx}" y="${my - 5}" fill="#fb923c" font-size="9" text-anchor="middle" font-weight="700">${escHtml(e.rel_type)}</text>`;
+        const bw = Math.max(58, e.rel_type.length * 6.0 + 12);
+        lbl = `
+          <rect x="${(midX - bw / 2).toFixed(1)}" y="${(midY - 9).toFixed(1)}" width="${bw.toFixed(1)}" height="16" rx="4" fill="var(--surface)" fill-opacity="0.94" stroke="#f97316" stroke-width="0.9"/>
+          <text x="${midX.toFixed(1)}" y="${(midY + 2.5).toFixed(1)}" fill="#f97316" font-size="9.5" text-anchor="middle" font-weight="700">${escHtml(e.rel_type)}</text>`;
       }
-      return `<g><title>${escHtml(e.rel_type)}: ${escHtml(e.evidence)}</title><line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${stroke}" stroke-opacity="${op}" stroke-width="${sw}" ${dash}/>${lbl}</g>`;
+
+      return `<g class="svg-edge" data-src="${escHtml(e.source)}" data-tgt="${escHtml(e.target)}">
+        <title>${escHtml(na.name)} --[${escHtml(e.rel_type)}]--> ${escHtml(nb.name)}: ${escHtml(e.evidence)}</title>
+        <path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${qx.toFixed(1)} ${qy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}" fill="none" stroke="${stroke}" stroke-opacity="${op}" stroke-width="${sw}" stroke-linecap="round" ${dash} ${marker}/>
+        ${lbl}
+      </g>`;
     })
     .join("");
 
@@ -207,30 +334,57 @@ function renderInteractiveGraph(containerId, subgraph, onNodeClick) {
     .map((n) => {
       const p = pos[n.id];
       const color = NODE_COLORS[n.label] || "#94a3b8";
-      const r = n.is_seed ? 12 : n.label === "NewsArticle" ? 7 : 8 + Math.min(5, Math.floor((n.in_degree || 0) / 30));
-      const stroke = n.is_seed ? "#ffffff" : "#0f172a";
-      const shortName = n.name.length > 22 ? n.name.slice(0, 20) + "…" : n.name;
-      return `<g class="svg-node" data-nid="${escHtml(n.id)}" style="cursor:pointer;">
+      const stroke = n.is_seed ? "#ffffff" : "var(--surface)";
+      const pillW = Math.min(162, Math.max(58, n.shortName.length * 6.5 + 14));
+      const labelY = p.y + n.r + 14;
+      const halo = n.is_seed
+        ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${n.r + 6}" fill="none" stroke="${color}" stroke-opacity="0.35" stroke-width="3"/>`
+        : "";
+      return `<g class="svg-node" data-nid="${escHtml(n.id)}" style="cursor:${n.isNews ? "default" : "pointer"};" filter="url(#${containerId}-glow)">
         <title>${escHtml(n.name)} [${escHtml(n.label)}] | k-Core=${n.k_core} | PageRank=${n.pagerank} | Tin báo=${n.news_mentions}</title>
-        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${color}" stroke="${stroke}" stroke-width="${n.is_seed ? 2.5 : 1.3}"/>
-        <text x="${p.x.toFixed(1)}" y="${(p.y + r + 11).toFixed(1)}" fill="currentColor" font-size="${n.is_seed ? 11 : 9.5}" font-weight="${n.is_seed ? 700 : 500}" text-anchor="middle">${escHtml(shortName)}</text>
+        ${halo}
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${n.r}" fill="${color}" stroke="${stroke}" stroke-width="${n.is_seed ? 2.6 : 1.6}"/>
+        <rect x="${(p.x - pillW / 2).toFixed(1)}" y="${(labelY - 10.5).toFixed(1)}" width="${pillW.toFixed(1)}" height="16.5" rx="4.5" fill="var(--surface)" fill-opacity="0.90" stroke="var(--border)" stroke-width="0.7"/>
+        <text x="${p.x.toFixed(1)}" y="${(labelY + 1).toFixed(1)}" fill="var(--text)" font-size="${n.is_seed ? 11.2 : 10}" font-weight="${n.is_seed ? 700 : 600}" text-anchor="middle">${escHtml(n.shortName)}</text>
       </g>`;
     })
     .join("");
 
-  wrap.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" style="display:block;">${edgeSvg}${nodeSvg}</svg>`;
+  wrap.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="display:block;">${defsSvg}${edgeSvg}${nodeSvg}</svg>`;
 
-  if (onNodeClick) {
-    wrap.querySelectorAll(".svg-node").forEach((el) => {
+  // Hover nổi bật láng giềng 1-hop & làm mờ cạnh không liên quan
+  const nodeEls = Array.from(wrap.querySelectorAll(".svg-node"));
+  const edgeEls = Array.from(wrap.querySelectorAll(".svg-edge"));
+  nodeEls.forEach((el) => {
+    const nid = el.getAttribute("data-nid");
+    el.addEventListener("mouseenter", () => {
+      const nbrs = new Set([nid]);
+      edgeEls.forEach((ed) => {
+        const s = ed.getAttribute("data-src"), t = ed.getAttribute("data-tgt");
+        if (s === nid || t === nid) {
+          nbrs.add(s); nbrs.add(t);
+          ed.classList.remove("is-dimmed");
+        } else {
+          ed.classList.add("is-dimmed");
+        }
+      });
+      nodeEls.forEach((nd) => {
+        nd.classList.toggle("is-dimmed", !nbrs.has(nd.getAttribute("data-nid")));
+      });
+    });
+    el.addEventListener("mouseleave", () => {
+      edgeEls.forEach((ed) => ed.classList.remove("is-dimmed"));
+      nodeEls.forEach((nd) => nd.classList.remove("is-dimmed"));
+    });
+    if (onNodeClick) {
       el.addEventListener("click", () => {
-        const nid = el.getAttribute("data-nid");
         const nodeObj = nodes.find((x) => x.id === nid);
         if (nodeObj && nodeObj.label !== "NewsArticle") {
           onNodeClick(nid, nodeObj.name);
         }
       });
-    });
-  }
+    }
+  });
 }
 
 function renderLegend(elId) {
