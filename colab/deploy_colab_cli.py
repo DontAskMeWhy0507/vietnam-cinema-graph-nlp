@@ -45,8 +45,18 @@ def _colab_path_env() -> dict[str, str]:
     return env
 
 
-def check_live_slm(url: Optional[str] = None, wait_seconds: int = 0) -> tuple[bool, dict]:
+def _flush_windows_dns() -> None:
+    if sys.platform == "win32":
+        try:
+            subprocess.run(["ipconfig", "/flushdns"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        except Exception:
+            pass
+
+
+def check_live_slm(url: Optional[str] = None, wait_seconds: int = 0, initial_delay: float = 0.0) -> tuple[bool, dict]:
     """Kiem tra /health cua server Colab SLM va luu URL neu ket noi thanh cong."""
+    if initial_delay > 0:
+        time.sleep(initial_delay)
     deadline = time.time() + max(0, wait_seconds)
     last_status: dict = {}
     while True:
@@ -58,7 +68,9 @@ def check_live_slm(url: Optional[str] = None, wait_seconds: int = 0) -> tuple[bo
             return True, last_status
         if time.time() >= deadline:
             return False, last_status
-        time.sleep(2.0)
+        if "getaddrinfo" in str(last_status.get("message", "")).lower():
+            _flush_windows_dns()
+        time.sleep(3.0)
 
 
 def _session_exists(colab_bin: str, session: str, env: dict[str, str]) -> bool:
@@ -164,8 +176,8 @@ def ensure_live_colab(session: str, gpu: str) -> int:
         print("[SLM][ERR] Khong bat duoc URL trycloudflare.com tu Colab.")
         return 1
 
-    print(f"[SLM] Da nhan URL Cloudflare: {tunnel_url}. Dang xac minh /health tu may cuc bo...")
-    ok, final_st = check_live_slm(url=tunnel_url, wait_seconds=25)
+    print(f"[SLM] Da nhan URL Cloudflare: {tunnel_url}. Cho DNS Cloudflare lan truyen (5s) & xac minh /health...")
+    ok, final_st = check_live_slm(url=tunnel_url, wait_seconds=45, initial_delay=5.0)
     if not ok:
         print(f"[SLM][ERR] Tunnel {tunnel_url} chua phan hoi /health 200 OK: {final_st.get('message')}")
         return 1
