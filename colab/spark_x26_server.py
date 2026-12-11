@@ -112,6 +112,8 @@ def load_spark_model() -> None:
             device_map="auto",
         )
         mdl.eval()
+        if getattr(mdl.generation_config, "top_k", None) is not None and mdl.generation_config.top_k < 0:
+            mdl.generation_config.top_k = 0
         _STATE["tokenizer"] = tok
         _STATE["model"] = mdl
     _STATE["loaded"] = True
@@ -137,6 +139,7 @@ def health() -> Dict[str, Any]:
         "device": _STATE["device"],
         "gpu_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU",
         "params_billion": 4.1,
+        "server_version": "2",
         "tunnel_url": _STATE["tunnel_url"],
     }
 
@@ -196,7 +199,7 @@ def chat_completions(req: ChatRequest) -> Dict[str, Any]:
                     return_dict=True,
                     return_tensors="pt",
                 )
-            inputs = {k: v.to(mdl.device) for k, v in inputs.items()}
+            inputs = {k: (v.to(mdl.device) if hasattr(v, "to") else v) for k, v in inputs.items()}
             with torch.no_grad():
                 out_ids = mdl.generate(
                     **inputs,
@@ -204,6 +207,7 @@ def chat_completions(req: ChatRequest) -> Dict[str, Any]:
                     do_sample=req.temperature > 0.05,
                     temperature=max(0.01, req.temperature),
                     top_p=req.top_p,
+                    top_k=0,
                 )
             gen_ids = out_ids[0][inputs["input_ids"].shape[-1] :]
             raw_text = tok.decode(gen_ids, skip_special_tokens=True)

@@ -101,6 +101,7 @@ class SparkSLMClient:
                             "params_billion": data.get("params_billion", self.PARAMS_BILLION),
                             "gpu_name": data.get("gpu_name", "Colab GPU"),
                             "backend": data.get("backend", "transformers"),
+                            "server_version": str(data.get("server_version", "1")),
                             "message": "Da ket noi truc tiep voi XHToken/Spark-X2.6-4B tren Google Colab!",
                         }
                     return {
@@ -183,6 +184,7 @@ class SparkSLMClient:
         return {
             "ok": False,
             "mode": "graphrag_extractive_fallback",
+            "error": f"Server Colab tra ve HTTP {r.status_code}: {r.text[:240]}" if 'r' in locals() else "Server Colab khong phan hoi 200 OK.",
             "content": "",
             "reasoning_content": "",
         }
