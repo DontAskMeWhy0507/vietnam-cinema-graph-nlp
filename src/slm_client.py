@@ -32,7 +32,32 @@ class SparkSLMClient:
         self.timeout = timeout
         self._explicit = bool(api_base)
         self._cfg_mtime: Optional[float] = None
+        self.active_model = self.MODEL_ID
+        self.active_params_billion = self.PARAMS_BILLION
+        self.active_backend = ""
+        self.active_gpu_name = ""
         self.api_base = self._resolve_api_base(api_base)
+
+    def _is_local(self) -> bool:
+        b = (self.api_base or "").lower()
+        return b.startswith("http://127.0.0.1") or b.startswith("http://localhost")
+
+    def _apply_cfg_dict(self, cfg: Dict[str, Any]) -> str:
+        url = str(cfg.get("api_base", "")).strip().rstrip("/")
+        if url:
+            self.active_model = str(cfg.get("model") or self.MODEL_ID)
+            try:
+                self.active_params_billion = float(cfg.get("params_billion") or self.PARAMS_BILLION)
+            except Exception:
+                self.active_params_billion = self.PARAMS_BILLION
+            self.active_backend = str(cfg.get("backend") or "")
+            self.active_gpu_name = str(cfg.get("gpu_name") or "")
+        else:
+            self.active_model = self.MODEL_ID
+            self.active_params_billion = self.PARAMS_BILLION
+            self.active_backend = ""
+            self.active_gpu_name = ""
+        return url
 
     def _resolve_api_base(self, explicit: Optional[str]) -> str:
         if explicit:
@@ -45,7 +70,7 @@ class SparkSLMClient:
                 self._cfg_mtime = os.path.getmtime(SLM_CONFIG_JSON)
                 with open(SLM_CONFIG_JSON, mode="r", encoding="utf-8") as f:
                     cfg = json.load(f)
-                return str(cfg.get("api_base", "")).strip().rstrip("/")
+                return self._apply_cfg_dict(cfg)
             except Exception:
                 pass
         return ""
@@ -60,16 +85,40 @@ class SparkSLMClient:
                     self._cfg_mtime = mtime
                     with open(SLM_CONFIG_JSON, mode="r", encoding="utf-8") as f:
                         cfg = json.load(f)
-                    self.api_base = str(cfg.get("api_base", "")).strip().rstrip("/")
+                    self.api_base = self._apply_cfg_dict(cfg)
             except Exception:
                 pass
 
-    def set_api_base(self, api_base: str) -> Dict[str, Any]:
+    def set_api_base(
+        self,
+        api_base: str,
+        model: Optional[str] = None,
+        params_billion: Optional[float] = None,
+        backend: Optional[str] = None,
+        gpu_name: Optional[str] = None,
+    ) -> Dict[str, Any]:
         cleaned = (api_base or "").strip().rstrip("/")
         self.api_base = cleaned
+        if cleaned:
+            self.active_model = model or self.MODEL_ID
+            self.active_params_billion = float(params_billion) if params_billion is not None else self.PARAMS_BILLION
+            self.active_backend = backend or ""
+            self.active_gpu_name = gpu_name or ""
+        else:
+            self.active_model = self.MODEL_ID
+            self.active_params_billion = self.PARAMS_BILLION
+            self.active_backend = ""
+            self.active_gpu_name = ""
         os.makedirs(ENRICHED_DIR, exist_ok=True)
+        cfg_data = {
+            "api_base": cleaned,
+            "model": self.active_model,
+            "params_billion": self.active_params_billion,
+            "backend": self.active_backend,
+            "gpu_name": self.active_gpu_name,
+        }
         with open(SLM_CONFIG_JSON, mode="w", encoding="utf-8") as f:
-            json.dump({"api_base": cleaned, "model": self.MODEL_ID, "params_billion": self.PARAMS_BILLION}, f, indent=2)
+            json.dump(cfg_data, f, indent=2)
         try:
             self._cfg_mtime = os.path.getmtime(SLM_CONFIG_JSON)
         except Exception:
@@ -83,51 +132,59 @@ class SparkSLMClient:
                 "connected": False,
                 "mode": "graphrag_extractive_fallback",
                 "api_base": "",
-                "model": self.MODEL_ID,
-                "params_billion": self.PARAMS_BILLION,
-                "message": "Chua cau hinh SPARK_API_BASE (Colab URL). Can ket noi ban hoan chinh Colab SLM Spark-X2.6-4B (KHONG tu dong fallback neu chua dong y).",
+                "model": self.active_model,
+                "params_billion": self.active_params_billion,
+                "message": "Chua ket noi Local SLM (RTX 5060) hay Colab URL. He thong KHONG tu dong fallback neu chua dong y.",
             }
         try:
-            with httpx.Client(timeout=4.0, follow_redirects=True) as client:
+            is_local = self._is_local()
+            with httpx.Client(timeout=4.0, follow_redirects=True, trust_env=(not is_local)) as client:
                 r = client.get(f"{self.api_base}/health")
                 if r.status_code == 200:
                     data = r.json()
                     if isinstance(data, dict) and data.get("status") == "ok":
+                        mode_name = "live_local_spark" if is_local else "live_colab_spark"
+                        gpu_label = data.get("gpu_name") or self.active_gpu_name or ("Local RTX GPU" if is_local else "Colab GPU")
+                        model_name = data.get("model") or self.active_model
                         return {
                             "connected": True,
-                            "mode": "live_colab_spark",
+                            "mode": mode_name,
                             "api_base": self.api_base,
-                            "model": data.get("model", self.MODEL_ID),
-                            "params_billion": data.get("params_billion", self.PARAMS_BILLION),
-                            "gpu_name": data.get("gpu_name", "Colab GPU"),
-                            "backend": data.get("backend", "transformers"),
+                            "model": model_name,
+                            "params_billion": data.get("params_billion", self.active_params_billion),
+                            "gpu_name": gpu_label,
+                            "backend": data.get("backend") or self.active_backend or ("llama.cpp-vulkan" if is_local else "transformers"),
                             "server_version": str(data.get("server_version", "1")),
-                            "message": "Da ket noi truc tiep voi XHToken/Spark-X2.6-4B tren Google Colab!",
+                            "message": (
+                                f"Da ket noi truc tiep voi {model_name} tren {gpu_label}!"
+                                if is_local
+                                else f"Da ket noi truc tiep voi {model_name} tren Google Colab!"
+                            ),
                         }
                     return {
                         "connected": False,
                         "mode": "graphrag_extractive_fallback",
                         "api_base": self.api_base,
-                        "model": self.MODEL_ID,
-                        "params_billion": self.PARAMS_BILLION,
-                        "message": f"Server Colab dang o trang thai '{data.get('status', 'unknown')}' (chua san sang).",
+                        "model": self.active_model,
+                        "params_billion": self.active_params_billion,
+                        "message": f"Server SLM dang o trang thai '{data.get('status', 'unknown')}' (chua san sang).",
                     }
         except Exception as e:
             return {
                 "connected": False,
                 "mode": "graphrag_extractive_fallback",
                 "api_base": self.api_base,
-                "model": self.MODEL_ID,
-                "params_billion": self.PARAMS_BILLION,
-                "message": f"Khong ket noi duoc toi {self.api_base} ({e}). Can ket noi ban hoan chinh Colab SLM Spark-X2.6-4B (KHONG tu dong fallback neu chua dong y).",
+                "model": self.active_model,
+                "params_billion": self.active_params_billion,
+                "message": f"Khong ket noi duoc toi {self.api_base} ({e}). Can ket noi ban hoan chinh SLM (KHONG tu dong fallback neu chua dong y).",
             }
         return {
             "connected": False,
             "mode": "graphrag_extractive_fallback",
             "api_base": self.api_base,
-            "model": self.MODEL_ID,
-            "params_billion": self.PARAMS_BILLION,
-            "message": "Server Colab khong phan hoi 200 OK.",
+            "model": self.active_model,
+            "params_billion": self.active_params_billion,
+            "message": "Server SLM khong phan hoi 200 OK.",
         }
 
     def generate(
@@ -137,39 +194,49 @@ class SparkSLMClient:
         reasoning_effort: str = "low",
         max_tokens: int = 900,
     ) -> Dict[str, Any]:
-        """Gui yeu cau suy luan toi Spark-X2.6-4B; tra ve dict ro rang trang thai & thinking."""
+        """Gui yeu cau suy luan toi SLM; tra ve dict ro rang trang thai & thinking."""
         self._sync_from_config()
         if not self.api_base:
             return {"ok": False, "mode": "graphrag_extractive_fallback", "content": "", "reasoning_content": ""}
 
+        is_local = self._is_local()
+        use_thinking = reasoning_effort != "none"
+        eff_max_tokens = max(max_tokens, 2400 if reasoning_effort == "low" else 3000 if reasoning_effort == "high" else 750)
+        template_kwargs: Dict[str, Any] = {"enable_thinking": use_thinking}
+        if use_thinking:
+            template_kwargs["reasoning_effort"] = reasoning_effort
+
         t0 = time.time()
         payload = {
-            "model": self.MODEL_ID,
+            "model": self.active_model,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": prompt},
             ],
-            "max_tokens": max_tokens,
+            "max_tokens": eff_max_tokens,
             "temperature": 0.35,
             "reasoning_effort": reasoning_effort,
+            "chat_template_kwargs": template_kwargs,
         }
         try:
-            with httpx.Client(timeout=self.timeout, follow_redirects=True) as client:
+            with httpx.Client(timeout=self.timeout, follow_redirects=True, trust_env=(not is_local)) as client:
                 r = client.post(f"{self.api_base}/v1/chat/completions", json=payload)
                 if r.status_code == 200:
                     data = r.json()
                     msg = data["choices"][0]["message"]
-                    raw_c = msg.get("content", "")
-                    think = msg.get("reasoning_content", "")
+                    raw_c = (msg.get("content") or "").strip()
+                    think = (msg.get("reasoning_content") or "").strip()
                     if not think and "<think>" in raw_c:
                         m = re.search(r"<think>(.*?)</think>(.*)", raw_c, flags=re.DOTALL)
                         if m:
                             think, raw_c = m.group(1).strip(), m.group(2).strip()
+                    if not raw_c and think:
+                        raw_c = think
                     return {
                         "ok": True,
-                        "mode": "live_colab_spark",
-                        "model": data.get("model", self.MODEL_ID),
-                        "content": raw_c.strip(),
+                        "mode": "live_local_spark" if is_local else "live_colab_spark",
+                        "model": data.get("model", self.active_model),
+                        "content": raw_c,
                         "reasoning_content": think,
                         "latency_ms": round((time.time() - t0) * 1000, 1),
                     }
@@ -184,7 +251,7 @@ class SparkSLMClient:
         return {
             "ok": False,
             "mode": "graphrag_extractive_fallback",
-            "error": f"Server Colab tra ve HTTP {r.status_code}: {r.text[:240]}" if 'r' in locals() else "Server Colab khong phan hoi 200 OK.",
+            "error": f"Server SLM tra ve HTTP {r.status_code}: {r.text[:240]}" if 'r' in locals() else "Server SLM khong phan hoi 200 OK.",
             "content": "",
             "reasoning_content": "",
         }

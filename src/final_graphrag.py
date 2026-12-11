@@ -875,21 +875,22 @@ class CinemaGraphRAGEngine:
         if slm_res.get("ok") and slm_res.get("content"):
             answer = slm_res["content"]
             thinking = slm_res.get("reasoning_content", "")
-            slm_mode = "live_colab_spark"
+            slm_mode = slm_res.get("mode", "live_colab_spark")
             fallback_used = False
         elif not allow_fallback:
             err_detail = slm_res.get("error") or (
-                "Chưa cấu hình URL Colab Cloudflare (SPARK_API_BASE) hoặc server Colab chưa phản hồi 200 OK."
+                "Chưa bật Local SLM (RTX 5060) hoặc chưa cấu hình URL Colab Cloudflare."
             )
+            active_mdl = getattr(self.slm, "active_model", self.slm.MODEL_ID)
             raise SLMUnavailableError(
                 {
                     "code": "SLM_UNAVAILABLE",
                     "slm_mode": "slm_unavailable",
                     "requires_user_consent": True,
                     "can_fallback": True,
-                    "model_name": self.slm.MODEL_ID,
+                    "model_name": active_mdl,
                     "message": (
-                        f"Chưa kết nối được bản hoàn chỉnh SLM {self.slm.MODEL_ID} (Colab GPU). "
+                        f"Chưa kết nối được bản hoàn chỉnh SLM {active_mdl}. "
                         "Hệ thống KHÔNG tự động dùng Fallback trừ khi bạn bấm đồng ý."
                     ),
                     "error": err_detail,
@@ -954,7 +955,7 @@ class CinemaGraphRAGEngine:
             "thinking_trace": thinking,
             "slm_mode": slm_mode,
             "fallback_used": fallback_used,
-            "model_name": self.slm.MODEL_ID,
+            "model_name": getattr(self.slm, "active_model", self.slm.MODEL_ID),
             "max_hops": max_hops,
             "seed_entities": seed_payload,
             "reasoning_paths": reasoning_paths[:4],

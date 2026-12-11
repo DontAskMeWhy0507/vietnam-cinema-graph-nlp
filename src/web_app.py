@@ -189,16 +189,23 @@ def api_slm_config(req: SLMConfigReq) -> Dict[str, Any]:
 
 
 @app.post("/api/slm/reconnect")
-def api_slm_reconnect() -> Dict[str, Any]:
-    deployer = os.path.join(ROOT_DIR, "colab", "deploy_colab_cli.py")
+def api_slm_reconnect(target: str = Query("local")) -> Dict[str, Any]:
+    if target == "colab":
+        script = os.path.join(ROOT_DIR, "colab", "deploy_colab_cli.py")
+        args = [sys.executable, script, "--ensure-live"]
+        wait_lim = 660
+    else:
+        script = os.path.join(SRC_DIR, "local_slm_runner.py")
+        args = [sys.executable, script, "--ensure-running"]
+        wait_lim = 360
     proc = subprocess.run(
-        [sys.executable, deployer, "--ensure-live"],
+        args,
         cwd=ROOT_DIR,
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=660,
+        timeout=wait_lim,
     )
     status = get_engine().slm.health_check()
     status["reconnect_rc"] = proc.returncode

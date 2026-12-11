@@ -39,3 +39,4 @@ reports/test_*.png
 reports/latex_preview/
 tools/
 .agents/
+data/enriched/slm_config.json

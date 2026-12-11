@@ -187,7 +187,8 @@ vietnam-cinema-graph-nlp/
 │   ├── final_re_model.py                  # Mô hình Supervised RE & Ràng buộc Ngữ pháp Định hướng
 │   ├── final_quality_eval.py              # Đánh giá chất lượng 4 trụ cột, PABAK & Cohen's Kappa
 │   ├── final_sna_analysis.py              # Phân tích SNA: Small-World, Ranking, Louvain, k-Core
-│   ├── slm_client.py                      # Client kết nối Spark-X2.6-4B & Extractive Fallback
+│   ├── slm_client.py                      # Client kết nối Local SLM (RTX 5060) / Colab Spark-X2.6-4B
+│   ├── local_slm_runner.py                # Tự động tải & chạy Spark-X2.6-1.7B (Q4_K_M) trên GPU Local
 │   ├── final_graphrag.py                  # Động cơ GraphRAG Multi-hop & Social Buzz Impact
 │   ├── web_app.py                         # FastAPI Web Backend (11 API endpoints)
 │   ├── export_final_figures.py            # Xuất 6 biểu đồ phân tích chuẩn vector PDF & PNG
@@ -242,7 +243,7 @@ vietnam-cinema-graph-nlp/
 ## 6. Hướng Dẫn Cài Đặt & Chạy Hệ Thống (Quick Start)
 
 ### Chạy Demo Tự động 1-Click trên Windows
-Nháy đúp trực tiếp tệp [`demo_cuoi_ky.cmd`](./demo_cuoi_ky.cmd) (hoặc chạy `.\demo_cuoi_ky.cmd` trong PowerShell) để hệ thống **kiểm tra `.venv` & dữ liệu có sẵn (không generate lại slide/báo cáo), tự động kết nối Live SLM `Spark-X2.6-4B` trên Colab GPU và chỉ mở Web App *CinemaPulse VN* sau khi mọi API đã sẵn sàng**. Có thể dùng tham số `check`, `test`, `colab`, `web`, hoặc `rebuild` khi cần.
+Nháy đúp trực tiếp tệp [`demo_cuoi_ky.cmd`](./demo_cuoi_ky.cmd) (hoặc chạy `.\demo_cuoi_ky.cmd` trong PowerShell) để hệ thống **kiểm tra `.venv` & dữ liệu có sẵn (không generate lại slide/báo cáo), tự động bật Local SLM `XHToken/Spark-X2.6-1.7B` (1.7B ≤ 9B) ngay trên GPU RTX 5060 tại chỗ (dự phòng Google Colab nếu không có GPU), và chỉ mở Web App *CinemaPulse VN* sau khi mọi API đã sẵn sàng**. Có thể dùng tham số `check`, `test`, `colab`, `web`, hoặc `rebuild` khi cần.
 
 ### 6.1. Cài đặt môi trường ảo cục bộ (`.venv`)
 Yêu cầu: Python 3.10, 3.11 hoặc 3.12 (khuyến nghị tạo `.venv` trong thư mục dự án để tránh xung đột Windows App Alias).

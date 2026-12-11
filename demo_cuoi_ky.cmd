@@ -12,7 +12,7 @@ set "PATH=%ROOT_DIR%\.venv\Scripts;%APPDATA%\uv\tools\google-colab-cli\Scripts;%
 
 echo ================================================================================
 echo   NHOM 10 - UET VNU - DEMO LIVE CINEMAPULSE VN (KET NOI TOAN BO TRUOC KHI MO WEB)
-echo   Do thi Tri thuc + GraphRAG Multi-hop + Live SLM XHToken/Spark-X2.6-4B
+echo   Do thi Tri thuc + GraphRAG Multi-hop + Local SLM Spark-X2.6-1.7B (RTX 5060)
 echo ================================================================================
 echo.
 
@@ -53,42 +53,48 @@ if errorlevel 1 (
 )
 
 echo.
-echo [Buoc 3/4] Ket noi ^& xac minh Live SLM XHToken/Spark-X2.6-4B (Google Colab GPU)...
+echo [Buoc 3/4] Ket noi ^& xac minh Live SLM cuc bo (Spark-X2.6-1.7B tren GPU RTX 5060)...
 set "ALLOW_NO_SLM=0"
-:colab_connect_loop
-"%VENV_PY%" "%ROOT_DIR%\colab\deploy_colab_cli.py" --ensure-live
+:slm_connect_loop
+"%VENV_PY%" "%ROOT_DIR%\src\local_slm_runner.py" --ensure-running
 if not errorlevel 1 goto :slm_ready
 
 echo.
-echo [CANH BAO] Chua ket noi duoc ban hoan chinh Colab SLM Spark-X2.6-4B.
-echo     Ban co the bat thu cong file: %ROOT_DIR%\colab\Spark_X2_6_4B_Colab_Server.ipynb
-echo     Chon cach xu ly (KHONG tu dong bo qua khi chua co xac nhan):
-echo       [1] Dan URL https://....trycloudflare.com tu Colab Notebook de kiem tra lai
-echo       [2] Toi dong y mo WebApp tam khi chua co Live SLM (tren Web van chan Fallback)
-echo       [3] Thoat
-choice /C 123 /N /M "Nhap lua chon [1-3]: "
+echo [CANH BAO] Chua bat duoc Local SLM (RTX 5060).
+echo     Chon cach xu ly (KHONG tu dong Fallback khi chua co xac nhan):
+echo       [1] Chuyen sang ket noi Google Colab GPU (XHToken/Spark-X2.6-4B)
+echo       [2] Dan URL SLM thu cong (http://127.0.0.1:8001 hoac https://...trycloudflare.com)
+echo       [3] Toi dong y mo WebApp tam khi chua co SLM (tren Web van chan Fallback)
+echo       [4] Thoat
+choice /C 1234 /N /M "Nhap lua chon [1-4]: "
 set "ERR_PICK=%ERRORLEVEL%"
 
-if "%ERR_PICK%"=="1" goto :prompt_manual_url
-if "%ERR_PICK%"=="2" goto :confirm_no_slm
+if "%ERR_PICK%"=="1" goto :try_colab_fallback_slm
+if "%ERR_PICK%"=="2" goto :prompt_manual_url
+if "%ERR_PICK%"=="3" goto :confirm_no_slm
 echo [Thoat] Da huy mo Web theo yeu cau.
 exit /b 1
 
+:try_colab_fallback_slm
+"%VENV_PY%" "%ROOT_DIR%\colab\deploy_colab_cli.py" --ensure-live
+if not errorlevel 1 goto :slm_ready
+goto :slm_connect_loop
+
 :confirm_no_slm
-echo [Xac nhan] Nguoi dung da dong y mo WebApp o che do chua ket noi Live SLM.
+echo [Xac nhan] Nguoi dung da dong y mo WebApp o che do chua ket noi SLM.
 set "ALLOW_NO_SLM=1"
 goto :start_webapp
 
 :prompt_manual_url
 set "MANUAL_URL="
-set /p "MANUAL_URL=Dan URL Colab (vi du https://xxx.trycloudflare.com): "
-if not defined MANUAL_URL goto :colab_connect_loop
+set /p "MANUAL_URL=Dan URL SLM (vi du http://127.0.0.1:8001 hoac https://xxx.trycloudflare.com): "
+if not defined MANUAL_URL goto :slm_connect_loop
 "%VENV_PY%" "%ROOT_DIR%\colab\deploy_colab_cli.py" --verify-url "!MANUAL_URL!"
 if not errorlevel 1 goto :slm_ready
-goto :colab_connect_loop
+goto :slm_connect_loop
 
 :slm_ready
-echo [OK] Live Colab SLM da san sang va duoc luu cau hinh tu dong cho WebApp.
+echo [OK] Live SLM da san sang va duoc luu cau hinh tu dong cho WebApp.
 
 echo.
 echo [Buoc 4/4] Khoi dong may chu WebApp CinemaPulse VN ^& xac minh tat ca API truoc khi mo trinh duyet...
@@ -179,7 +185,7 @@ if exist "%TEMP%\cinemapulse_port.tmp" (
 
 echo [WebApp] Dang khoi dong may chu CinemaPulse VN tai http://127.0.0.1:%PORT% ...
 if "%ALLOW_NO_SLM%"=="1" goto :banner_no_slm
-echo [SLM] Da xac minh Live Colab SLM Spark-X2.6-4B ket noi thanh cong!
+echo [SLM] Da xac minh Live SLM GPU san sang ket noi!
 goto :after_slm_banner
 :banner_no_slm
 echo [SLM] Che do tam chua co Colab Live SLM (da co xac nhan; he thong van chan Fallback khi chua bam dong y).

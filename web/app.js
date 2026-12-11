@@ -421,16 +421,21 @@ async function runGraphRAGQuery(questionText, allowFallback = false) {
   const meta = document.getElementById("graphrag-meta");
   meta.textContent = allowFallback
     ? "Đang tổng hợp Fallback theo xác nhận người dùng..."
-    : `Đang truy xuất ${maxHops}-hop & suy luận trên GPU Colab Spark-X2.6-4B (~30–75s)...`;
+    : `Đang truy xuất ${maxHops}-hop & suy luận trên SLM (~1–8s Local GPU)...`;
   try {
     const res = await apiJson("/api/graphrag/query", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: q, max_hops: maxHops, reasoning_effort: effort, allow_fallback: allowFallback }),
     });
-    const modeLabel = res.slm_mode === "live_colab_spark" ? "Live Spark-X2.6-4B (Colab GPU)" : "Fallback (Người dùng đã đồng ý)";
+    const isLive = res.slm_mode === "live_colab_spark" || res.slm_mode === "live_local_spark";
+    const modeLabel = res.slm_mode === "live_local_spark"
+      ? `Local RTX GPU (${res.model_name})`
+      : res.slm_mode === "live_colab_spark"
+        ? `Colab Live (${res.model_name})`
+        : "Fallback (Người dùng đã đồng ý)";
     meta.textContent = `${modeLabel} · ${res.max_hops}-hop · ${res.latency_ms} ms`;
-    meta.className = `badge-inline ${res.slm_mode === "live_colab_spark" ? "badge-ok" : "badge-warn"}`;
+    meta.className = `badge-inline ${isLive ? "badge-ok" : "badge-warn"}`;
 
     const formattedAns = escHtml(res.answer)
       .replace(/`([^`]+)`/g, "<code>$1</code>")
@@ -442,7 +447,7 @@ async function runGraphRAGQuery(questionText, allowFallback = false) {
   } catch (err) {
     if (err.status === 503 && err.payload && err.payload.code === "SLM_UNAVAILABLE") {
       const p = err.payload;
-      meta.textContent = "Yêu cầu bản hoàn chỉnh Spark-X2.6-4B (Chưa kết nối)";
+      meta.textContent = `Yêu cầu bản hoàn chỉnh ${p.model_name || "SLM"} (Chưa kết nối)`;
       meta.className = "badge-inline badge-warn";
       document.getElementById("graphrag-answer").innerHTML = `
         <div class="audit-callout" style="border-left-color: var(--warn);">
@@ -450,30 +455,30 @@ async function runGraphRAGQuery(questionText, allowFallback = false) {
           <span>${escHtml(p.message)}</span><br>
           <span class="muted">Chi tiết: ${escHtml(p.error || "")}</span>
           <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.65rem;">
-            <button type="button" id="btn-reconnect-colab" class="btn btn-primary">Tự bật lại Colab SLM</button>
+            <button type="button" id="btn-reconnect-colab" class="btn btn-primary">Tự bật Local SLM (RTX 5060)</button>
             <button type="button" id="btn-goto-slm-tab" class="btn btn-ghost">Cấu hình URL (Tab 5)</button>
             <button type="button" id="btn-consent-fallback" class="btn btn-ghost">Tôi đồng ý dùng tạm Fallback</button>
           </div>
         </div>`;
-      document.getElementById("graphrag-thinking").textContent = "Chưa gọi được Colab SLM. Chờ người dùng kết nối lại Colab hoặc xác nhận Fallback.";
+      document.getElementById("graphrag-thinking").textContent = "Chưa gọi được SLM. Chờ người dùng bật lại SLM hoặc xác nhận Fallback.";
       document.getElementById("btn-reconnect-colab")?.addEventListener("click", async (ev) => {
         const b = ev.currentTarget;
         b.disabled = true;
-        b.textContent = "Đang bật lại Colab GPU (~1–3 phút)...";
-        meta.textContent = "Đang tự khởi động lại Spark-X2.6-4B trên Google Colab...";
+        b.textContent = "Đang bật Local SLM trên RTX 5060...";
+        meta.textContent = "Đang nạp Spark-X2.6-1.7B lên GPU RTX 5060 (~2–5s)...";
         try {
-          const st = await apiJson("/api/slm/reconnect", { method: "POST" });
+          const st = await apiJson("/api/slm/reconnect?target=local", { method: "POST" });
           updateSlmBadges(st);
           if (st && st.connected) {
             await runGraphRAGQuery(q, false);
             return;
           }
-          meta.textContent = "Chưa bật lại được Colab: " + (st?.message || "Lỗi kết nối");
+          meta.textContent = "Chưa bật lại được SLM: " + (st?.message || "Lỗi kết nối");
         } catch (reErr) {
-          meta.textContent = "Lỗi bật lại Colab: " + reErr.message;
+          meta.textContent = "Lỗi bật SLM: " + reErr.message;
         } finally {
           b.disabled = false;
-          b.textContent = "Tự bật lại Colab SLM";
+          b.textContent = "Tự bật Local SLM (RTX 5060)";
         }
       });
       document.getElementById("btn-goto-slm-tab")?.addEventListener("click", () => window.switchToTab("tab-eval"));
@@ -640,17 +645,18 @@ function updateSlmBadges(status) {
   const input = document.getElementById("slm-url-input");
 
   if (status.connected) {
+    const isLocal = status.mode === "live_local_spark";
     pill.className = "status-pill status-live";
-    txt.textContent = `Colab Live: ${status.model}`;
+    txt.textContent = isLocal ? `Local RTX: ${status.model}` : `Colab Live: ${status.model}`;
     if (detail) {
-      detail.textContent = `Đã kết nối (${status.gpu_name || "Colab GPU"})`;
+      detail.textContent = `Đã kết nối (${status.gpu_name || (isLocal ? "Local GPU" : "Colab GPU")})`;
       detail.className = "badge-inline badge-ok";
     }
   } else {
     pill.className = "status-pill status-fallback";
-    txt.textContent = "Cần bật Colab SLM (Chưa kết nối)";
+    txt.textContent = "Cần bật SLM (Chưa kết nối)";
     if (detail) {
-      detail.textContent = "Chưa kết nối Colab SLM — Không tự động Fallback";
+      detail.textContent = "Chưa kết nối SLM — Không tự động Fallback";
       detail.className = "badge-inline badge-warn";
     }
   }

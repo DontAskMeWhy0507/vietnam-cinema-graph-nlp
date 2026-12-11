@@ -499,3 +499,42 @@ def test_colab_deployer_and_health_status_guard(monkeypatch):
 
     monkeypatch.setattr(deploy_colab_cli.httpx, "get", lambda *a, **kw: _FakeDoHResp())
     assert deploy_colab_cli._wait_for_doh_dns("https://unit-test.trycloudflare.com", max_wait=2.0) is True
+
+
+def test_local_slm_runner_and_local_mode(monkeypatch):
+    import local_slm_runner
+    from slm_client import SparkSLMClient
+
+    assert local_slm_runner.MODEL_ID == "XHToken/Spark-X2.6-1.7B"
+    assert local_slm_runner.PARAMS_BILLION <= 9.0
+
+    c_local = SparkSLMClient(api_base="http://127.0.0.1:8001")
+    assert c_local._is_local() is True
+    c_remote = SparkSLMClient(api_base="https://example.trycloudflare.com")
+    assert c_remote._is_local() is False
+
+    class _LocalOkResp:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"status": "ok"}
+
+    class _LocalOkClient:
+        def __init__(self, *args, **kwargs):
+            self.trust_env = kwargs.get("trust_env", True)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url):
+            assert self.trust_env is False
+            return _LocalOkResp()
+
+    monkeypatch.setattr("httpx.Client", _LocalOkClient)
+    st = c_local.health_check()
+    assert st["connected"] is True
+    assert st["mode"] == "live_local_spark"
