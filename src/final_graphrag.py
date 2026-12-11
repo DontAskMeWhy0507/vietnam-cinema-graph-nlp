@@ -845,11 +845,14 @@ class CinemaGraphRAGEngine:
 
         graph_context = "\n".join(ctx_lines)
         prompt = (
-            f"Dựa TUYỆT ĐỐI vào dữ liệu Đồ thị Tri thức, chỉ số SNA và tin tức báo chí dưới đây, "
-            f"hãy trình bày phân tích học thuật đầy đủ, rõ ràng (tối đa khoảng 800–1000 từ, KHÔNG dùng dòng phân cách ---) "
-            f"với 3 phần: (1) Chỉ số SNA của thực thể hạt giống (PageRank, k-Core, Cộng đồng Louvain), "
-            f"(2) Chuỗi kết nối & phạm vi lan tỏa Multi-hop, "
-            f"(3) Dư luận tin báo chí mới nhất. Luôn kết thúc trọn câu bằng tiếng Việt chuẩn xác.\n\n"
+            f"Dựa TUYỆT ĐỐI vào dữ liệu Đồ thị Tri thức, chỉ số SNA và tin tức báo chí bên dưới để trả lời câu hỏi bằng tiếng Việt rõ ràng, dễ đọc (khoảng 300–550 từ).\n"
+            f"BẮT BUỘC trình bày đúng bố cục 3 mục xuống dòng và gạch đầu dòng riêng (KHÔNG gộp thành 1 đoạn văn, KHÔNG viết '---'):\n\n"
+            f"### 1. Vị thế SNA của các thực thể liên quan\n"
+            f"- Nêu chính xác từng chỉ số PageRank, k-Core, Cộng đồng (C...), InDeg/OutDeg, số tin báo và điểm cảm xúc.\n\n"
+            f"### 2. Kết nối Multi-hop & Phạm vi lan tỏa\n"
+            f"- Phân tích từng chặng đường đi (ví dụ A --[QUAN_HỆ]--> B), tầm lan tỏa 1-hop, 2-hop và các cộng đồng liên thông.\n\n"
+            f"### 3. Dư luận Báo chí Mới nhất\n"
+            f"- Tóm tắt từng bài báo nổi bật (tên báo, ngày, nhãn cảm xúc) và nhận định chung. Kết thúc trọn câu.\n\n"
             f"CÂU HỎI: {question}\n\n{graph_context}"
         )
 
