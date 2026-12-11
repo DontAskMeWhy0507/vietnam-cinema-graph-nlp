@@ -344,6 +344,7 @@ body {
   font-weight: 600;
 }
 .badge-ok { color: var(--ok); border-color: var(--ok); }
+.badge-warn { color: var(--warn); border-color: var(--warn); }
 .badge-pos { color: var(--ok); }
 .badge-neg { color: var(--bad); }
 .badge-neu { color: var(--muted); }

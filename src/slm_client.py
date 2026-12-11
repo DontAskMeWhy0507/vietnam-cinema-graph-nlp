@@ -63,7 +63,7 @@ class SparkSLMClient:
                 "api_base": "",
                 "model": self.MODEL_ID,
                 "params_billion": self.PARAMS_BILLION,
-                "message": "Chua cau hinh SPARK_API_BASE (Colab URL). Dang su dung GraphRAG Extractive Fallback (100% grounded).",
+                "message": "Chua cau hinh SPARK_API_BASE (Colab URL). Can ket noi ban hoan chinh Colab SLM Spark-X2.6-4B (KHONG tu dong fallback neu chua dong y).",
             }
         try:
             with httpx.Client(timeout=4.0, follow_redirects=True) as client:
@@ -87,7 +87,7 @@ class SparkSLMClient:
                 "api_base": self.api_base,
                 "model": self.MODEL_ID,
                 "params_billion": self.PARAMS_BILLION,
-                "message": f"Khong ket noi duoc toi {self.api_base} ({e}). Tu dong dung GraphRAG Extractive Fallback.",
+                "message": f"Khong ket noi duoc toi {self.api_base} ({e}). Can ket noi ban hoan chinh Colab SLM Spark-X2.6-4B (KHONG tu dong fallback neu chua dong y).",
             }
         return {
             "connected": False,

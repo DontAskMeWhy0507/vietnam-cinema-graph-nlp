@@ -47,7 +47,14 @@ async function apiJson(url, opts = {}) {
   const resp = await fetch(url, opts);
   if (!resp.ok) {
     const errText = await resp.text();
-    throw new Error(`HTTP ${resp.status}: ${errText}`);
+    const err = new Error(`HTTP ${resp.status}: ${errText}`);
+    err.status = resp.status;
+    try {
+      err.payload = JSON.parse(errText);
+    } catch (_) {
+      err.payload = null;
+    }
+    throw err;
   }
   return resp.json();
 }
@@ -372,7 +379,39 @@ async function loadNewsFeed() {
 }
 
 /* ==================== TAB 2: GRAPHRAG MULTI-HOP ==================== */
-async function runGraphRAGQuery(questionText) {
+function renderGraphragEvidence(pathsList, newsList, subgraph) {
+  const pathsBox = document.getElementById("graphrag-paths");
+  if (pathsList && pathsList.length) {
+    pathsBox.innerHTML = `<h3 class="subhead">Chuỗi suy luận đường đi Multi-hop</h3>` +
+      pathsList
+        .map((rp) => {
+          const txt = rp.steps
+            .map((s, i) => (i === 0 ? `<strong>${escHtml(s.from_name)}</strong> → <code>${escHtml(s.rel_type)}</code> → <strong>${escHtml(s.to_name)}</strong>` : `→ <code>${escHtml(s.rel_type)}</code> → <strong>${escHtml(s.to_name)}</strong>`))
+            .join(" ");
+          return `<div class="path-card">(${rp.hops} bước) ${txt}</div>`;
+        })
+        .join("");
+  } else {
+    pathsBox.innerHTML = "";
+  }
+
+  const newsMini = document.getElementById("graphrag-news");
+  newsMini.innerHTML = `<h3 class="subhead">Bài báo dẫn chứng (${(newsList || []).length} tin)</h3>` +
+    (newsList || [])
+      .slice(0, 4)
+      .map((a) => `<div class="news-item">
+        <div class="news-meta"><span>${escHtml(a.source)} · ${escHtml(a.published_at.slice(0, 10))}</span>${sentimentBadge(a.sentiment_label, a.sentiment_score)}</div>
+        <a class="news-title" href="${escHtml(a.url)}" target="_blank" rel="noopener">${escHtml(a.title)}</a>
+      </div>`)
+      .join("");
+
+  renderLegend("legend-graphrag");
+  if (subgraph) {
+    renderInteractiveGraph("graphrag-svg-wrap", subgraph, openEntityInExplorer);
+  }
+}
+
+async function runGraphRAGQuery(questionText, allowFallback = false) {
   const q = (questionText || document.getElementById("graphrag-question").value).trim();
   if (!q) return;
   document.getElementById("graphrag-question").value = q;
@@ -380,16 +419,18 @@ async function runGraphRAGQuery(questionText) {
   const effort = document.getElementById("graphrag-effort").value || "low";
 
   const meta = document.getElementById("graphrag-meta");
-  meta.textContent = "Đang truy xuất đồ thị Multi-hop & suy luận...";
+  meta.textContent = allowFallback
+    ? "Đang tổng hợp Fallback theo xác nhận người dùng..."
+    : "Đang truy xuất đồ thị Multi-hop & gọi SLM Spark-X2.6-4B...";
   try {
     const res = await apiJson("/api/graphrag/query", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: q, max_hops: maxHops, reasoning_effort: effort }),
+      body: JSON.stringify({ question: q, max_hops: maxHops, reasoning_effort: effort, allow_fallback: allowFallback }),
     });
-    const modeLabel = res.slm_mode === "live_colab_spark" ? "Live Spark-X2.6-4B (Colab GPU)" : "GraphRAG Extractive Grounded";
+    const modeLabel = res.slm_mode === "live_colab_spark" ? "Live Spark-X2.6-4B (Colab GPU)" : "Fallback (Người dùng đã đồng ý)";
     meta.textContent = `${modeLabel} · ${res.max_hops}-hop · ${res.latency_ms} ms`;
-    meta.className = `badge-inline ${res.slm_mode === "live_colab_spark" ? "badge-ok" : ""}`;
+    meta.className = `badge-inline ${res.slm_mode === "live_colab_spark" ? "badge-ok" : "badge-warn"}`;
 
     const formattedAns = escHtml(res.answer)
       .replace(/`([^`]+)`/g, "<code>$1</code>")
@@ -397,35 +438,28 @@ async function runGraphRAGQuery(questionText) {
       .replace(/\*(.+?)\*/g, "<em>$1</em>");
     document.getElementById("graphrag-answer").innerHTML = formattedAns;
     document.getElementById("graphrag-thinking").textContent = res.thinking_trace || "Không có trace suy luận.";
-
-    const pathsBox = document.getElementById("graphrag-paths");
-    if (res.reasoning_paths && res.reasoning_paths.length) {
-      pathsBox.innerHTML = `<h3 class="subhead">Chuỗi suy luận đường đi Multi-hop</h3>` +
-        res.reasoning_paths
-          .map((rp) => {
-            const txt = rp.steps
-              .map((s, i) => (i === 0 ? `<strong>${escHtml(s.from_name)}</strong> → <code>${escHtml(s.rel_type)}</code> → <strong>${escHtml(s.to_name)}</strong>` : `→ <code>${escHtml(s.rel_type)}</code> → <strong>${escHtml(s.to_name)}</strong>`))
-              .join(" ");
-            return `<div class="path-card">(${rp.hops} bước) ${txt}</div>`;
-          })
-          .join("");
-    } else {
-      pathsBox.innerHTML = "";
-    }
-
-    const newsMini = document.getElementById("graphrag-news");
-    newsMini.innerHTML = `<h3 class="subhead">Bài báo dẫn chứng (${res.related_news.length} tin)</h3>` +
-      res.related_news
-        .slice(0, 4)
-        .map((a) => `<div class="news-item">
-          <div class="news-meta"><span>${escHtml(a.source)} · ${escHtml(a.published_at.slice(0, 10))}</span>${sentimentBadge(a.sentiment_label, a.sentiment_score)}</div>
-          <a class="news-title" href="${escHtml(a.url)}" target="_blank" rel="noopener">${escHtml(a.title)}</a>
-        </div>`)
-        .join("");
-
-    renderLegend("legend-graphrag");
-    renderInteractiveGraph("graphrag-svg-wrap", res.subgraph, openEntityInExplorer);
+    renderGraphragEvidence(res.reasoning_paths, res.related_news, res.subgraph);
   } catch (err) {
+    if (err.status === 503 && err.payload && err.payload.code === "SLM_UNAVAILABLE") {
+      const p = err.payload;
+      meta.textContent = "Yêu cầu bản hoàn chỉnh Spark-X2.6-4B (Chưa kết nối)";
+      meta.className = "badge-inline badge-warn";
+      document.getElementById("graphrag-answer").innerHTML = `
+        <div class="audit-callout" style="border-left-color: var(--warn);">
+          <strong>Chưa kết nối được bản hoàn chỉnh SLM ${escHtml(p.model_name)}!</strong><br>
+          <span>${escHtml(p.message)}</span><br>
+          <span class="muted">Chi tiết: ${escHtml(p.error || "")}</span>
+          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.65rem;">
+            <button type="button" id="btn-goto-slm-tab" class="btn btn-primary">Kết nối Colab SLM (Tab 5)</button>
+            <button type="button" id="btn-consent-fallback" class="btn btn-ghost">Tôi đồng ý dùng tạm Fallback</button>
+          </div>
+        </div>`;
+      document.getElementById("graphrag-thinking").textContent = "Chưa gọi được Colab SLM. Chờ người dùng kết nối Colab hoặc xác nhận Fallback.";
+      document.getElementById("btn-goto-slm-tab")?.addEventListener("click", () => window.switchToTab("tab-eval"));
+      document.getElementById("btn-consent-fallback")?.addEventListener("click", () => runGraphRAGQuery(q, true));
+      renderGraphragEvidence(p.reasoning_paths, p.related_news, p.subgraph);
+      return;
+    }
     meta.textContent = "Lỗi truy vấn: " + err.message;
   }
 }
@@ -593,10 +627,10 @@ function updateSlmBadges(status) {
     }
   } else {
     pill.className = "status-pill status-fallback";
-    txt.textContent = "GraphRAG Fallback (Colab offline)";
+    txt.textContent = "Cần bật Colab SLM (Chưa kết nối)";
     if (detail) {
-      detail.textContent = "Extractive Fallback (Sẵn sàng kết nối)";
-      detail.className = "badge-inline";
+      detail.textContent = "Chưa kết nối Colab SLM — Không tự động Fallback";
+      detail.className = "badge-inline badge-warn";
     }
   }
   if (input && status.api_base && !input.value) input.value = status.api_base;
@@ -728,6 +762,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       body: JSON.stringify({ api_base: url }),
     });
     updateSlmBadges(status);
+    if (status && status.connected) {
+      runGraphRAGQuery(undefined, false);
+    }
   });
 
   // Load initial data in parallel

@@ -34,6 +34,14 @@ if SRC_DIR not in sys.path:
 from final_ner_model import CanonicalEntityLinker, NODES_CSV
 from slm_client import SparkSLMClient
 
+
+class SLMUnavailableError(RuntimeError):
+    """Ném lỗi tường minh khi chưa kết nối được SLM bản hoàn chỉnh và người dùng chưa cho phép Fallback."""
+
+    def __init__(self, payload: Dict[str, Any]):
+        super().__init__(payload.get("message", "Chưa kết nối tới SLM Spark-X2.6-4B."))
+        self.payload = payload
+
 ROOT_DIR = os.path.dirname(SRC_DIR)
 DATA_DIR = os.path.join(ROOT_DIR, "data")
 ENRICHED_DIR = os.path.join(DATA_DIR, "enriched")
@@ -776,8 +784,9 @@ class CinemaGraphRAGEngine:
         question: str,
         max_hops: int = 2,
         reasoning_effort: str = "low",
+        allow_fallback: bool = False,
     ) -> Dict[str, Any]:
-        """Thực thi suy luận Multi-hop GraphRAG + Social Listening qua Spark-X2.6-4B (hoặc Fallback có căn cứ)."""
+        """Thực thi suy luận Multi-hop GraphRAG với SLM Spark-X2.6-4B; KHÔNG tự động fallback trừ khi allow_fallback=True."""
         t0 = time.time()
         max_hops = max(1, min(3, int(max_hops)))
         seeds = self._detect_seed_entities(question)
@@ -848,16 +857,57 @@ class CinemaGraphRAGEngine:
             f"CÂU HỎI: {question}\n\n{graph_context}"
         )
 
+        seed_payload = [
+            {
+                "id": s["id"],
+                "name": s["name"],
+                "label": s["label"],
+                "community": s["community"],
+                "k_core": s["k_core"],
+                "pagerank": s["pagerank"],
+                "news_mentions": s["news_mentions"],
+                "avg_sentiment": round(s["avg_sentiment"], 3),
+            }
+            for s in seeds
+        ]
+
         slm_res = self.slm.generate(prompt, reasoning_effort=reasoning_effort)
         if slm_res.get("ok") and slm_res.get("content"):
             answer = slm_res["content"]
             thinking = slm_res.get("reasoning_content", "")
             slm_mode = "live_colab_spark"
+            fallback_used = False
+        elif not allow_fallback:
+            err_detail = slm_res.get("error") or (
+                "Chưa cấu hình URL Colab Cloudflare (SPARK_API_BASE) hoặc server Colab chưa phản hồi 200 OK."
+            )
+            raise SLMUnavailableError(
+                {
+                    "code": "SLM_UNAVAILABLE",
+                    "slm_mode": "slm_unavailable",
+                    "requires_user_consent": True,
+                    "can_fallback": True,
+                    "model_name": self.slm.MODEL_ID,
+                    "message": (
+                        f"Chưa kết nối được bản hoàn chỉnh SLM {self.slm.MODEL_ID} (Colab GPU). "
+                        "Hệ thống KHÔNG tự động dùng Fallback trừ khi bạn bấm đồng ý."
+                    ),
+                    "error": err_detail,
+                    "question": question,
+                    "max_hops": max_hops,
+                    "seed_entities": seed_payload,
+                    "reasoning_paths": reasoning_paths[:4],
+                    "propagation": propagation,
+                    "subgraph": subgraph,
+                    "related_news": related_news,
+                    "latency_ms": round((time.time() - t0) * 1000.0, 1),
+                }
+            )
         else:
-            # Grounded Extractive GraphRAG Synthesizer (khi chưa kết nối Colab GPU)
+            # Chỉ chạy Grounded Extractive GraphRAG Synthesizer khi người dùng chủ động đồng ý (allow_fallback=True)
             parts: List[str] = []
             parts.append(
-                f"**Phân tích GraphRAG Multi-hop ({max_hops} chặng) cho truy vấn:** *\"{question}\"*\n"
+                f"**[Chế độ Fallback do người dùng đồng ý]** *Phân tích GraphRAG Multi-hop ({max_hops} chặng) cho:* *\"{question}\"*\n"
             )
             seed_desc = ", ".join(
                 f"**{s['name']}** (`{s['label']}`, Cụm `C{s['community']}`, k-Core=`{s['k_core']}`, PageRank=`{s['pagerank']:.5f}`, `{s['news_mentions']}` tin báo, cảm xúc `{s['avg_sentiment']:+.2f}`)"
@@ -889,34 +939,24 @@ class CinemaGraphRAGEngine:
                     )
             answer = "\n".join(parts)
             thinking = (
-                f"[GraphRAG Trace - Extractive Mode]\n"
+                f"[GraphRAG Trace - Extractive Fallback (User Consented)]\n"
                 f"- Seeds: {[s['id'] for s in seeds]}\n"
                 f"- Multi-hop Subgraph: {len(subgraph['nodes'])} nodes, {len(subgraph['edges'])} edges (max_hops={max_hops})\n"
                 f"- News Grounded: {len(related_news)} articles\n"
-                f"- Status: Chua ket noi URL Colab Spark-X2.6-4B; da tong hop 100% tu Knowledge Graph & News Index."
+                f"- Status: Người dùng đã xác nhận chạy chế độ Fallback tạm thời khi Colab chưa kết nối."
             )
             slm_mode = "graphrag_extractive_fallback"
+            fallback_used = True
 
         return {
             "question": question,
             "answer": answer,
             "thinking_trace": thinking,
             "slm_mode": slm_mode,
+            "fallback_used": fallback_used,
             "model_name": self.slm.MODEL_ID,
             "max_hops": max_hops,
-            "seed_entities": [
-                {
-                    "id": s["id"],
-                    "name": s["name"],
-                    "label": s["label"],
-                    "community": s["community"],
-                    "k_core": s["k_core"],
-                    "pagerank": s["pagerank"],
-                    "news_mentions": s["news_mentions"],
-                    "avg_sentiment": round(s["avg_sentiment"], 3),
-                }
-                for s in seeds
-            ],
+            "seed_entities": seed_payload,
             "reasoning_paths": reasoning_paths[:4],
             "propagation": propagation,
             "subgraph": subgraph,
@@ -934,7 +974,7 @@ if __name__ == "__main__":
     ov = eng.get_overview()
     print("KPIs:", ov["kpis"])
     print("Top 5 Buzz:", [(b["name"], b["buzz_score"], b["news_mentions"], b["sentiment_label"]) for b in ov["trending_entities"][:5]])
-    q_res = eng.query("Mối quan hệ giữa Trấn Thành và Ninh Dương Lan Ngọc trên đồ thị và tin tức gần đây ra sao?", max_hops=2)
+    q_res = eng.query("Mối quan hệ giữa Trấn Thành và Ninh Dương Lan Ngọc trên đồ thị và tin tức gần đây ra sao?", max_hops=2, allow_fallback=True)
     print("Query seeds:", [s["name"] for s in q_res["seed_entities"]])
     print("Reasoning paths count:", len(q_res["reasoning_paths"]))
     print("Subgraph:", len(q_res["subgraph"]["nodes"]), "nodes,", len(q_res["subgraph"]["edges"]), "edges")

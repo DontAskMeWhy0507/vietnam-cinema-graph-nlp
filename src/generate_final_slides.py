@@ -516,7 +516,7 @@ def build_slides() -> str:
 
     eng = CinemaGraphRAGEngine()
     ov = eng.get_overview()
-    case_q = eng.query("Phân tích tin tức mới nhất và mạng lưới 2-hop của Trấn Thành và Ninh Dương Lan Ngọc", max_hops=2)
+    case_q = eng.query("Phân tích tin tức mới nhất và mạng lưới 2-hop của Trấn Thành và Ninh Dương Lan Ngọc", max_hops=2, allow_fallback=True)
     case_path = eng.find_multihop_paths("hữu_châu", "doãn_quốc_đam", max_hops=3)
 
     assets = generate_slide_assets()

@@ -162,8 +162,8 @@ echo [SLM] Da phat hien SPARK_API_BASE=%SPARK_API_BASE%
 goto :after_slm_banner
 
 :no_colab_url
-echo [SLM] Chua bat Colab Tunnel: tu dong dung GraphRAG Extractive Fallback (100%% grounded).
-echo       (Neu bat Colab Notebook Spark_X2_6_4B_Colab_Server.ipynb, dan URL vao Tab 5 Web UI)
+echo [SLM] Chua bat Colab Tunnel: he thong YEU CAU ket noi ban hoan chinh Spark-X2.6-4B (KHONG tu dong Fallback khi chua xac nhan).
+echo       (Hay bat Colab Notebook Spark_X2_6_4B_Colab_Server.ipynb roi dan URL vao Tab 5 Web UI; chi chay Fallback khi ban bam dong y)
 
 :after_slm_banner
 echo [Tip] Trinh duyet se TU DONG MO ngay khi may chu san sang. Nhan Ctrl+C de tat server.

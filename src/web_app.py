@@ -13,7 +13,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -27,7 +27,7 @@ SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
 
-from final_graphrag import CinemaGraphRAGEngine
+from final_graphrag import CinemaGraphRAGEngine, SLMUnavailableError
 
 ROOT_DIR = os.path.dirname(SRC_DIR)
 WEB_DIR = os.path.join(ROOT_DIR, "web")
@@ -63,6 +63,7 @@ class GraphRAGQueryReq(BaseModel):
     question: str
     max_hops: int = 2
     reasoning_effort: str = "low"
+    allow_fallback: bool = False
 
 
 class SLMConfigReq(BaseModel):
@@ -118,14 +119,18 @@ def api_refresh_news() -> Dict[str, Any]:
 
 
 @app.post("/api/graphrag/query")
-def api_graphrag_query(req: GraphRAGQueryReq) -> Dict[str, Any]:
+def api_graphrag_query(req: GraphRAGQueryReq):
     if not req.question.strip():
         raise HTTPException(status_code=400, detail="Câu hỏi không được để trống")
-    return get_engine().query(
-        question=req.question.strip(),
-        max_hops=req.max_hops,
-        reasoning_effort=req.reasoning_effort,
-    )
+    try:
+        return get_engine().query(
+            question=req.question.strip(),
+            max_hops=req.max_hops,
+            reasoning_effort=req.reasoning_effort,
+            allow_fallback=req.allow_fallback,
+        )
+    except SLMUnavailableError as exc:
+        return JSONResponse(status_code=503, content=exc.payload)
 
 
 @app.get("/api/entity/search")
