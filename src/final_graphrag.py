@@ -1037,6 +1037,14 @@ class CinemaGraphRAGEngine:
             has_content = False
             think_buf: List[str] = []
             mode_out = status.get("mode", "live_local_spark")
+            retrieval_trace = (
+                f"[Retrieval Trace - {active_mdl}]\n"
+                f"- Seeds: {[s['id'] for s in ctx['seeds']]}\n"
+                f"- Subgraph: {len(ctx['subgraph']['nodes'])} nodes, {len(ctx['subgraph']['edges'])} edges ({ctx['max_hops']}-hop)\n"
+                f"- Reach: 1-hop={ctx['propagation']['hop1_count']}, 2-hop={ctx['propagation']['hop2_count']}, Communities={ctx['propagation']['communities_reached_count']}\n"
+                f"- Grounded News: {len(ctx['related_news'])} articles\n"
+            )
+            yield {"type": "thinking_delta", "delta": retrieval_trace}
             for ev in self.slm.stream_generate(ctx["prompt"], reasoning_effort=reasoning_effort):
                 etype = ev.get("type")
                 if etype == "thinking_delta":

@@ -413,6 +413,9 @@ function renderGraphragEvidence(pathsList, newsList, subgraph) {
 
 function renderMarkdownLite(text) {
   return escHtml(text)
+    .replace(/^###\s+(.+)$/gm, '<strong style="color:var(--accent);font-size:0.95em;">$1</strong>')
+    .replace(/^##\s+(.+)$/gm, '<strong style="font-size:1.02em;">$1</strong>')
+    .replace(/^---$/gm, '<hr style="border:none;border-top:1px solid var(--border);margin:0.45rem 0;">')
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.+?)\*/g, "<em>$1</em>");
