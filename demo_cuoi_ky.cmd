@@ -60,7 +60,7 @@ set "ALLOW_NO_SLM=0"
 if not errorlevel 1 goto :slm_ready
 
 echo.
-echo [!] Chua ket noi duoc ban hoan chinh Colab SLM Spark-X2.6-4B.
+echo [CANH BAO] Chua ket noi duoc ban hoan chinh Colab SLM Spark-X2.6-4B.
 echo     Ban co the bat thu cong file: %ROOT_DIR%\colab\Spark_X2_6_4B_Colab_Server.ipynb
 echo     Chon cach xu ly (KHONG tu dong bo qua khi chua co xac nhan):
 echo       [1] Dan URL https://....trycloudflare.com tu Colab Notebook de kiem tra lai

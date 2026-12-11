@@ -40,6 +40,8 @@ def _colab_path_env() -> dict[str, str]:
         os.path.expandvars(r"%USERPROFILE%\.local\bin"),
     ]
     env["PATH"] = os.pathsep.join([p for p in extra if p] + [env.get("PATH", "")])
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     return env
 
 

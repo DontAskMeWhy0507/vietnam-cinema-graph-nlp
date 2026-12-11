@@ -475,6 +475,10 @@ def test_colab_deployer_and_health_status_guard(monkeypatch):
         def get(self, url):
             return _FakeResp()
 
+    env_map = deploy_colab_cli._colab_path_env()
+    assert env_map["PYTHONUTF8"] == "1"
+    assert env_map["PYTHONIOENCODING"] == "utf-8"
+
     monkeypatch.setattr("httpx.Client", _FakeClient)
     ok, st = deploy_colab_cli.check_live_slm(url=None)
     assert ok is False

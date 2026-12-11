@@ -72,7 +72,8 @@ def main() -> int:
                 for line in chunk.splitlines():
                     clean = line.strip()
                     if clean:
-                        print(f"  [remote] {clean}", flush=True)
+                        safe_line = clean.encode("ascii", "replace").decode("ascii")
+                        print(f"  [remote] {safe_line}", flush=True)
                     m = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com", line)
                     if m:
                         tunnel_url = m.group(0)
