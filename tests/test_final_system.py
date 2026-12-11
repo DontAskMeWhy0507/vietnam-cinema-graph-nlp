@@ -386,10 +386,15 @@ def test_final_pdf_and_slides_quality():
     assert len(margin_violations) == 0, f"PDF margin violations: {margin_violations[:5]}"
 
     prs = Presentation(pptx_path)
-    assert len(prs.slides) == 16
+    assert len(prs.slides) == 20
     for idx, slide in enumerate(prs.slides, 1):
         has_text = any(getattr(s, "has_text_frame", False) and s.text_frame.text.strip() for s in slide.shapes)
         assert has_text, f"Slide {idx} has no text"
         for shp in slide.shapes:
             if getattr(shp, "has_text_frame", False):
                 assert "@@" not in shp.text_frame.text, f"Unresolved placeholder on Slide {idx}"
+
+    slide_pdf_path = os.path.join(REPORTS_DIR, "SLIDE_CUOI_KY_SNA_NHOM10.pdf")
+    if os.path.exists(slide_pdf_path):
+        sdoc = fitz.open(slide_pdf_path)
+        assert len(sdoc) == 20

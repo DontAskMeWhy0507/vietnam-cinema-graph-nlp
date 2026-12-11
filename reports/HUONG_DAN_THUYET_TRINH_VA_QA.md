@@ -6,24 +6,24 @@
 
 ---
 
-## Phần 1: Phân vai Thuyết trình 16 Slides (Nhóm 10)
+## Phần 1: Phân vai Thuyết trình 20 Slides (Nhóm 10)
 
 | Slide | Người trình bày | Thời lượng | Trọng tâm cần nói rõ |
 | :--- | :--- | :---: | :--- |
-| **1–2** | Vũ Tiến Tuấn Trung | 1.0 phút | Mở đầu bài toán: Nâng cấp mạng giữa kỳ (2.928 nút, 21.383 cạnh) thành hệ thống Social Listening sống cho Điện ảnh & Sân khấu VN theo đúng 4 trụ cột (2đ + 1.5đ + 4.5đ + 2đ). |
-| **3–5** | Vũ Tiến Tuấn Trung | 2.5 phút | **Phần Làm giàu & Đánh giá (2.0đ):** Quét 1.510 tin RSS từ 10 đầu báo VN $\to$ 180 bài điện ảnh (lưu ý bộ lọc chống tin hoa hậu/K-pop & ranh giới viết hoa tiếng Việt tránh nhận nhầm *"khả năng"* thành *"NSƯT Khả Năng"*). Gộp 55 đỉnh trùng, bỏ 1 nhiễu `#`. NER Hybrid F1 = **97,03%**, Supervised RE + Directional Guard Acc = **96,05%** (chiếu ví dụ *Hữu Châu $\to$ 5 học trò* chỉ đúng 1 chiều). Audit 420/420 mẫu (**100%**, `PABAK=1.0`, `Balanced Kappa=1.0`), giảm **103 đỉnh cô lập** (`558 -> 455`). |
-| **6–8** | Đặng Anh Quế | 2.5 phút | **Phần Thuật toán SNA (1.5đ):** Chứng minh *Thế giới nhỏ* đối chứng 10 đồ thị ngẫu nhiên Erdős–Rényi: `L = 3.4135` (`ER = 3.2336`), `C = 0.4516` (gấp **73,77 lần** ER), `σ = 69,88 >> 1`, và **99,44%** cặp kết nối trong **$\le 6$ bước**. Nêu rõ tác động làm giàu làm giảm `L` từ `3.5755 -> 3.4135`. Trình bày Spearman Ranking (`In-Degree ↔ PageRank = 0.9249`), Louvain `Q = 0.5144` vs Greedy `0.4645`, lõi `k_max = 18` (54 đỉnh) và Top Brokers (*Hồng Ánh* nối 9 cụm). |
-| **9–11** | Vũ Tiến Tuấn Trung | 2.0 phút | **SLM $\le 9$B & GraphRAG (4.5đ):** Giải thích chọn `XHToken/Spark-X2.6-4B` (~4.1B $\le$ 9B, `<think>` controllable, Apache 2.0), cài `google-colab-cli==0.8.0`, cơ chế Fallback có căn cứ khi Colab offline. Cách tính `Social Buzz Impact Score` kết hợp báo chí mới & PageRank. |
-| **12–14** | Đặng Anh Quế | 2.5 phút | **Demo Web App trực tiếp (`CinemaPulse VN`):** Chiếu trực tiếp trên trình duyệt `http://127.0.0.1:8017` (hoặc port chạy live): (1) Xem KPI & bấm lọc tin theo chủ đề/cảm xúc ở Tab 1; (2) Gõ truy vấn *Trấn Thành & Ninh Dương Lan Ngọc* ở Tab 2 xem đồ thị 2-hop; (3) Soi Case Study *Hữu Châu $\to$ Ma Ran Đô $\to$ Doãn Quốc Đam* (2 bước, nối tin Tuổi Trẻ 21/11 với Wikipedia) ở Tab 3; (4) Chuyển nhanh qua Tab 4 & Tab 5. |
-| **15–16** | Cả hai | 1.5 phút | Kết luận kiểm thử (`218` test cũ + test mới cuối kỳ Pass 100%, 0 lỗi Playwright), nêu thẳng thắn 3 hạn chế & hướng phát triển, mời Thầy đặt câu hỏi. |
+| **1–4** | Vũ Tiến Tuấn Trung | 1.5 phút | Mở đầu bài toán: Nâng cấp mạng giữa kỳ (2.928 nút, 21.383 cạnh) thành hệ thống Social Listening sống cho Điện ảnh & Sân khấu VN theo đúng 4 trụ cột (2đ + 1.5đ + 4.5đ + 2đ), nêu 4 thách thức kỹ thuật và sơ đồ kiến trúc 4 tầng. |
+| **5–8** | Vũ Tiến Tuấn Trung | 2.0 phút | **Phần Làm giàu & Đánh giá (2.0đ):** Quét tin RSS từ 10 kênh báo VN $\to$ 180 bài điện ảnh + 666 cạnh `AWARDED_AT` Wikipedia (lưu ý ranh giới viết hoa tiếng Việt tránh nhận nhầm *"khả năng"* thành *"NSƯT Khả Năng"*). Gộp 55 đỉnh trùng, bỏ 1 nhiễu `#`. NER Hybrid F1 = **97,03%**, Supervised RE + Directional Guard Acc = **96,05%** (*Hữu Châu $\to$ 5 học trò* đúng 1 chiều). Audit 420/420 mẫu (**100%**, `PABAK=1.0`, `Balanced Kappa=1.0`), giảm **103 đỉnh cô lập** (`558 -> 455`). |
+| **9–12** | Đặng Anh Quế | 2.5 phút | **Phần Thuật toán SNA (1.5đ):** Chứng minh *Thế giới nhỏ* đối chứng 10 đồ thị ngẫu nhiên Erdős–Rényi: `L = 3.4135` (`ER = 3.2336`), `C = 0.4516` (gấp **73,77 lần** ER), `σ = 69,88 >> 1`, và **99,44%** cặp kết nối trong **$\le 6$ bước**. Nêu rõ tác động làm giàu làm giảm `L` từ `3.5755 -> 3.4135`. Trình bày Spearman Ranking (`In-Degree ↔ PageRank = 0.9249`), Louvain `Q = 0.5144` vs Greedy `0.4645`, lõi `k_max = 18` (54 đỉnh) và Top Brokers (*Kim Xuân* `P=0.7534`, *Hồng Ánh* nối 8 cụm, *Thành Lộc* nối 10 cụm). |
+| **13–15** | Vũ Tiến Tuấn Trung | 2.0 phút | **SLM $\le 9$B & GraphRAG (4.5đ):** Giải thích chọn `XHToken/Spark-X2.6-4B` (~4.1B $\le$ 9B, `<think>` controllable, Apache 2.0), cài `google-colab-cli==0.8.0`, cơ chế Fallback có căn cứ khi Colab offline. So sánh GraphRAG Multi-hop vs Naive RAG, công thức `Social Buzz Impact Score` & kết quả Social Listening trên 180 bài báo. |
+| **16–18** | Đặng Anh Quế | 2.5 phút | **Demo Web App trực tiếp (`CinemaPulse VN`):** Chiếu trực tiếp trên trình duyệt `http://127.0.0.1:8010`: (1) Tab 1 xem KPI & lọc tin theo chủ đề/cảm xúc; (2) Tab 2 gõ truy vấn *Trấn Thành & Ninh Dương Lan Ngọc* xem đồ thị 2-hop; (3) Tab 3 & Tab 4 soi Case Study *Hữu Châu $\to$ Ma Ran Đô $\to$ Doãn Quốc Đam* (2 bước, nối tin Tuổi Trẻ 21/11 với Wikipedia) và bảng Thế giới nhỏ / $k$-Core. |
+| **19–20** | Cả hai | 1.5 phút | Kết luận kiểm thử (`230/230` tests Pass 100%, 0 lỗi Playwright, báo cáo LaTeX 19 trang), nêu thẳng thắn 3 hạn chế & hướng phát triển, mời Thầy đặt câu hỏi. |
 
 ---
 
 ## Phần 2: Hướng dẫn Chạy Demo Sống trước Hội đồng (Pre-Demo Checklist)
 
-1. Khởi chạy Web App cục bộ trên terminal PowerShell tại `F:\Wiki`:
+1. Khởi chạy Web App cục bộ trên terminal PowerShell tại `F:\Wiki` bằng `.venv`:
    ```powershell
-   uvicorn src.web_app:app --host 127.0.0.1 --port 8010
+   .\.venv\Scripts\python.exe -m uvicorn web_app:app --app-dir src --host 127.0.0.1 --port 8010
    ```
    Sau đó mở trình duyệt tại `http://127.0.0.1:8010`.
 2. *(Nếu muốn demo `Spark-X2.6-4B` live trên GPU Google Colab T4):*
