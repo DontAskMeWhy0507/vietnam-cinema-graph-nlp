@@ -156,6 +156,7 @@ Hệ thống kết hợp chặt chẽ 4 tầng kiến trúc từ thu thập dữ
 ```
 vietnam-cinema-graph-nlp/
 ├── README.md                              # Tài liệu tổng quan toàn diện của dự án
+├── demo_cuoi_ky.cmd                       # Script 1-click tu dong kiem tra .venv, mo Slide & Web Demo
 ├── requirements.txt                       # Danh sách thư viện Python phụ thuộc đầy đủ
 ├── PROJECT.md                             # Kế hoạch và lộ trình phát triển hệ thống
 │
@@ -234,6 +235,9 @@ vietnam-cinema-graph-nlp/
 ---
 
 ## 6. Hướng Dẫn Cài Đặt & Chạy Hệ Thống (Quick Start)
+
+### Chạy Demo Tự động 1-Click trên Windows
+Nháy đúp trực tiếp tệp [`demo_cuoi_ky.cmd`](./demo_cuoi_ky.cmd) (hoặc chạy `.\demo_cuoi_ky.cmd` trong PowerShell) để hệ thống **tự kiểm tra `.venv`, kiểm tra dữ liệu, mở Slide PDF và tự động khởi chạy Web App *CinemaPulse VN* kèm trình duyệt** (hoặc chọn chạy test / Colab / rebuild pipeline).
 
 ### 6.1. Cài đặt môi trường ảo cục bộ (`.venv`)
 Yêu cầu: Python 3.10, 3.11 hoặc 3.12 (khuyến nghị tạo `.venv` trong thư mục dự án để tránh xung đột Windows App Alias).
